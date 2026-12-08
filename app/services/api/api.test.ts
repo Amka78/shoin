@@ -289,6 +289,19 @@ describe("Api with the Electrobun Calibre proxy", () => {
     )
   })
 
+  test("uploadFile converts a network failure into cannot-connect", async () => {
+    const api = new Api({ timeout: 1000, url: "http://calibrelocal" })
+    api.setUrl("http://calibrelocal")
+
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(
+      new TypeError("NetworkError when attempting to fetch resource."),
+    )
+
+    const result = await api.uploadFile("test.epub", "lib", new File(["book"], "test.epub"))
+
+    expect(result).toEqual({ kind: "cannot-connect", temporary: true })
+  })
+
   test("fetchWithAuth proxies an upstream URL", async () => {
     const api = new Api({ timeout: 1000, url: "http://calibrelocal" })
     api.setUrl("http://calibrelocal")

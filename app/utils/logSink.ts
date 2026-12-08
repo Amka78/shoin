@@ -85,6 +85,18 @@ function normalizeArg(arg: unknown): unknown {
   if (arg instanceof Error) {
     return { name: arg.name, message: arg.message, stack: arg.stack }
   }
+  if (typeof arg === "object" && arg !== null) {
+    // File / Blob 相当のオブジェクトは JSON 化するとバイナリ実体
+    // （react-native では base64 本文）がログ混入するため、メタデータだけ残す。
+    const candidate = arg as { name?: unknown; size?: unknown; type?: unknown }
+    if (
+      typeof candidate.name === "string" &&
+      typeof candidate.size === "number" &&
+      typeof candidate.type === "string"
+    ) {
+      return { name: candidate.name, size: candidate.size, type: candidate.type }
+    }
+  }
   return arg
 }
 

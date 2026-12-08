@@ -730,7 +730,15 @@ export class Api {
       `/interface-data/update?${Date.now()}`,
     )
     // TEMP DIAGNOSTIC
-    console.log("TEMP DIAGNOSTIC initializeCalibre response", JSON.stringify({ ok: response.ok, status: response.status, problem: response.problem, baseURL: this.apisauce.getBaseURL() }))
+    console.log(
+      "TEMP DIAGNOSTIC initializeCalibre response",
+      JSON.stringify({
+        ok: response.ok,
+        status: response.status,
+        problem: response.problem,
+        baseURL: this.apisauce.getBaseURL(),
+      }),
+    )
 
     if (!response.ok) {
       const problem = getGeneralApiProblem(response)
@@ -1046,7 +1054,12 @@ export class Api {
     libraryName: string,
     file: string | File,
   ): Promise<{ kind: "ok" } | GeneralApiProblem> {
-    logger.debug("uploadFile", fileName, libraryName, file)
+    // file はバイナリ実体（File）のため、ログには実体を出さずメタデータのみ記録する
+    logger.debug("uploadFile", {
+      fileName,
+      libraryName,
+      size: typeof file === "string" ? undefined : file.size,
+    })
     const baseUrl = this.originalBaseUrl ?? this.apisauce.getBaseURL()
     const uploadUrl = this.toRequestUrl(
       `${baseUrl}/cdb/add-book/0/n/${encodeURIComponent(fileName)}/${encodeURIComponent(
@@ -1059,7 +1072,16 @@ export class Api {
         const formData = new FormData()
         const fileUrl = this.toRequestUrl(file)
         logger.debug("[Api] request", { method: "GET", url: fileUrl })
-        const response = await fetch(fileUrl)
+
+        // blob:/file: URI の読み込み失敗（SecurityError 等）も
+        // 未捕捉の例外にせず kind 付き結果で返す。
+        let response: Response
+        try {
+          response = await fetch(fileUrl)
+        } catch (error) {
+          logger.warn("[Api] upload file GET threw", error)
+          return { kind: "cannot-connect", temporary: true }
+        }
         logger.debug("[Api] response", {
           ok: response.ok,
           status: response.status,
@@ -1069,102 +1091,46 @@ export class Api {
         const blob = await response.blob()
         formData.append("file", blob, fileName)
 
-        logger.debug("[Api] request", {
-          method: "POST",
-          url: uploadUrl,
-          data: { fileName, libraryName },
-        })
-        const uploadResponse = await this.fetchWithAuth(uploadUrl, {
-          method: "POST",
-          headers: this.apisauce.headers,
-          body: formData,
-        })
-        logger.debug("[Api] response", {
-          ok: uploadResponse.ok,
-          status: uploadResponse.status,
-          url: uploadUrl,
-          method: "POST",
-          data: uploadResponse,
-        })
-
-        if (!uploadResponse.ok) {
-          switch (uploadResponse.status) {
-            case 401:
-              return { kind: "unauthorized" }
-            case 403:
-              return { kind: "forbidden" }
-            case 404:
-              return { kind: "not-found", message: await uploadResponse.text() }
-            default:
-              if (uploadResponse.status >= 500) {
-                return { kind: "server" }
-              }
-
-              if (uploadResponse.status >= 400) {
-                return { kind: "rejected" }
-              }
-          }
-        }
-
-        return { kind: "ok" }
+        return this.postUploadForm(uploadUrl, formData, { fileName, libraryName })
       }
 
-      logger.debug("[Api] request", {
-        method: "POST",
-        url: uploadUrl,
-        data: { fileName, libraryName },
-      })
       const formData = new FormData()
       formData.append("file", new FileSystemFile(file), fileName)
-
-      const response = await this.fetchWithAuth(uploadUrl, {
-        method: "POST",
-        headers: this.apisauce.headers,
-        body: formData,
-      })
-      logger.debug("[Api] response", {
-        ok: response.ok,
-        status: response.status,
-        url: uploadUrl,
-        method: "POST",
-        data: response,
-      })
-
-      if (!response.ok) {
-        switch (response.status) {
-          case 401:
-            return { kind: "unauthorized" }
-          case 403:
-            return { kind: "forbidden" }
-          case 404:
-            return { kind: "not-found", message: await response.text() }
-          default:
-            if (response.status >= 500) {
-              return { kind: "server" }
-            }
-
-            if (response.status >= 400) {
-              return { kind: "rejected" }
-            }
-        }
-      }
-
-      return { kind: "ok" }
+      return this.postUploadForm(uploadUrl, formData, { fileName, libraryName })
     }
 
     const formData = new FormData()
     formData.append("file", file, fileName)
+    return this.postUploadForm(uploadUrl, formData, { fileName, libraryName })
+  }
 
+  /**
+   * uploadFile の POST 本体（string/File/Web の 3 経路で共通）。
+   * fetch が throw するネットワーク断・SecurityError を kind 付き結果に変換する。
+   */
+  private async postUploadForm(
+    uploadUrl: string,
+    formData: FormData,
+    meta: { fileName: string; libraryName: string },
+  ): Promise<{ kind: "ok" } | GeneralApiProblem> {
     logger.debug("[Api] request", {
       method: "POST",
       url: uploadUrl,
-      data: { fileName, libraryName },
+      data: { fileName: meta.fileName, libraryName: meta.libraryName },
     })
-    const response = await this.fetchWithAuth(uploadUrl, {
-      method: "POST",
-      headers: this.apisauce.headers,
-      body: formData,
-    })
+
+    let response: Response
+    try {
+      response = await this.fetchWithAuth(uploadUrl, {
+        method: "POST",
+        headers: this.apisauce.headers,
+        body: formData,
+      })
+    } catch (error) {
+      logger.warn("[Api] upload POST threw", error)
+      return { kind: "cannot-connect", temporary: true }
+    }
+
     logger.debug("[Api] response", {
       ok: response.ok,
       status: response.status,

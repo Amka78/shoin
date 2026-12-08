@@ -29,6 +29,12 @@ vi.doMock("@react-navigation/native", () => ({
   useNavigation: mockUseNavigation,
 }))
 
+const mockOpenModal = vi.fn()
+
+vi.doMock("@/hooks/useElectrobunModal", () => ({
+  useElectrobunModal: () => ({ openModal: mockOpenModal }),
+}))
+
 let useLibrary: typeof import("./useLibrary").useLibrary
 
 describe("useLibrary", () => {
@@ -299,6 +305,32 @@ describe("useLibrary", () => {
     })
 
     expect(mockUploadFile).toHaveBeenCalledWith("test.epub", "test-library", mockAssets[0].file)
+  })
+
+  test("onUploadFile shows an ErrorModal when uploadFile throws", async () => {
+    const mockUploadFile = vi
+      .spyOn(api, "uploadFile")
+      .mockRejectedValue(new TypeError("NetworkError when attempting to fetch resource."))
+
+    const { result } = await renderUseLibrary()
+
+    const mockAssets = [
+      {
+        name: "test.epub",
+        uri: "file:///path/to/test.epub",
+        file: new File([], "test.epub"),
+        lastModified: Date.now(),
+      },
+    ] as Array<{ name: string; uri: string; file: File; lastModified: number }>
+
+    await act(async () => {
+      await result.current.onUploadFile(mockAssets)
+    })
+
+    expect(mockOpenModal).toHaveBeenCalledWith(
+      "ErrorModal",
+      expect.objectContaining({ title: "Upload failed" }),
+    )
   })
 
   test("current list style is viewList on mobile by default", async () => {

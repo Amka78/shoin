@@ -15,6 +15,32 @@ export type LibrarySelectionMode = "none" | "single" | "multi"
 // 編集は blur/Enter で頻発するため、最後の編集からこの時間経過後に1回だけ全件再取得する。
 const TAG_BROWSER_REFRESH_DEBOUNCE_MS = 2500
 
+/**
+ * 選択したファイルを Calibre へアップロードする。fetch 層の例外
+ * （ネットワーク断・SecurityError 等）も kind 付き失敗も UI 表示用の
+ * メッセージに正規化して返す。try/catch を含むため React Compiler の
+ * コンパイル対象（フック）を避けてモジュールスコープに置く。
+ */
+async function uploadSelectedFile(
+  asset: DocumentPickerAsset,
+  libraryId: string,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    const result = await api.uploadFile(asset.name, libraryId, asset.file ?? asset.uri)
+    if (result.kind !== "ok") {
+      return { ok: false, message: `Failed to upload ${asset.name}: ${result.kind}` }
+    }
+    return { ok: true }
+  } catch (error) {
+    return {
+      ok: false,
+      message: `Failed to upload ${asset.name}: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    }
+  }
+}
+
 export function useLibrary() {
   const { calibreRootStore, settingStore } = useStores()
   const selectedLibrary = calibreRootStore.selectedLibrary
@@ -375,19 +401,19 @@ export function useLibrary() {
   const onUploadFile = async (assets: DocumentPickerAsset[]) => {
     setSearching(true)
 
-    logger.debug("onUploadFile", assets)
+    // assets[].file はバイナリ実体のため、ログには名前とサイズのみ記録する
+    logger.debug(
+      "onUploadFile",
+      assets.map((asset) => ({ name: asset.name, size: asset.size })),
+    )
 
     const upload = async () => {
-      const result = await api.uploadFile(
-        assets[0].name,
-        selectedLibrary!.id,
-        assets[0].file ?? assets[0].uri,
-      )
-      if (result.kind !== "ok") {
-        logger.warn("onUploadFile failed", result)
+      const outcome = await uploadSelectedFile(assets[0], selectedLibrary!.id)
+      if (!outcome.ok) {
+        logger.warn("onUploadFile failed", outcome.message)
         modal.openModal("ErrorModal", {
           title: "Upload failed",
-          message: `Failed to upload ${assets[0].name}: ${result.kind}`,
+          message: outcome.message,
         })
         return
       }
