@@ -117,5 +117,11 @@ build/
 .cottontail-tmp/
 artifacts/
 
+# WSL 実行 + Windows デバッグ用の shim 先パス（マシン固有・desktop:wsl2win:setup が書き込む）
+.wsl2win.json
+
 # 開発ログの収集先（bun run logs / logs:web が書き出す）
 logs/
+
+# Qwen Code のセッション一時ファイル
+.qwen/
