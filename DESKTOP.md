@@ -12,6 +12,29 @@ bun run desktop
 
 Windows などで `VAR=value command` 形式が使えないシェルから実行する場合は、`ELECTROBUN_WEB_URL=http://localhost:8081` を環境変数として自分で設定してから `electrobun dev` を起動する（未設定だと同梱 Web バンドルを配信しようとする）。
 
+## WSL 実行 + Windows デバッグ（desktop:wsl2win）
+
+Electrobun のウィンドウは WSLg で動かすより Windows ネイティブで動かす方が確実なため、**dev サーバー分離**構成を取る。WSL 側で Metro（Expo Web）を起動し、Windows 側には ElectroBun ラッパーだけの最小 shim（`src-electrobun/` のミラー + `electrobun.config.ts` + `package.json`）を置いて、その shim が `http://localhost:8081`（WSL2 の localhost 転送で到達）を読み込む。アプリ本体のソースは同期せず、React 側の変更は WSL の HMR で即反映される。実装は `scripts/wsl2win.sh`（owl-of-athena の wsl2win を移植・拡張）。
+
+```sh
+# 初回: Windows 側へ shim を生成し bun install する（shim 先パスを .wsl2win.json に保存）
+bun run desktop:wsl2win:setup "C:\dev\shoin-win"
+
+# 以降の起動: WSL で Metro を起動（既存があれば再利用）→ Windows で electrobun dev を起動
+bun run desktop:wsl2win
+
+# shim だけ再同期（package.json の electrbun バージョンや src-electrobun を更新したとき）
+bun run desktop:wsl2win:sync
+```
+
+前提と注意:
+
+- **Windows 側に bun が必要**（PowerShell で `winget install Oven-sh.Bun`）。初回 install で electrobun の CLI / Hutch コアバイナリをダウンロードする。winget は `%USERPROFILE%\.bun\bin` に導入するが、稼働中の WSL は古い Windows PATH を継承しているため、`scripts/wsl2win.sh` は Windows コマンドの PATH 先頭にこのディレクトリを自動追加する（導入後に WSL 再起動は不要）。
+- shim 先は `/mnt/c/...`（WSL 形式）か `"C:\..."`（Windows 形式、引用符かスラッシュ区切りで指定。バックスラッシュはシェルに解釈される）。保存済みパスは `.wsl2win.json`（gitignore 済み）。
+- ポートを変える場合は `SHOIN_DEV_PORT=8090 bun run desktop:wsl2win` で Metro と `ELECTROBUN_WEB_URL` を揃える。
+- `cmd.exe` は UNC をカレントディレクトリにできないため、`scripts/wsl2win.sh` は shim を cwd にしたサブシェルから Windows コマンドを起動する（手動で `\\wsl.localhost` 経由のバッチを叩かない）。
+- Dev 実行中は `ELECTROBUN_WEB_URL` が設定されるため、アップデートチェックと同梱バンドル配信はスキップされる。Calibre へは Windows 側のメインプロセスが立てる `127.0.0.1:<ランダムポート>` のプロキシ経由で届く（Calibre サーバーへ LAN 到達できる必要がある）。
+
 ## Linux / WSL の前提パッケージ
 
 WebKitGTK 4.1 と AppIndicator の実行時ライブラリが必要。未導入だと `libNativeWrapper.so` のロード時に `libwebkit2gtk-4.1.so.0: cannot open shared object file` で落ちる。
