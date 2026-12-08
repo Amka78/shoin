@@ -27,6 +27,9 @@ export function startCalibreProxyDevServer(options: CalibreProxyDevServerOptions
   return Bun.serve({
     hostname,
     port,
+    // Bun.serve の既定ボディ上限（128MB）を超える書籍アップロードが
+    // 413 / 接続断（cannot-connect）になるため 1GiB に引き上げる。
+    maxRequestBodySize: 1024 * 1024 * 1024,
     async fetch(request) {
       const target = resolveCalibreTarget(request.url)
       if (!target) {

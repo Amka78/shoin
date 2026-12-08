@@ -12,6 +12,11 @@ import type { AppRPCType } from "./shared/rpcTypes"
 
 const bundledWebRoot = join(import.meta.dir, "..", "views", "app")
 
+// Bun.serve の既定ボディ上限は 128MB で、それを超える書籍（大きめの CBZ/PDF）の
+// アップロードは 413 やストリーム途中の接続断になり「cannot-connect」に見える。
+// 大型書籍のアップロードを受けられるよう上限を 1GiB に引き上げる。
+const MAX_PROXY_UPLOAD_BYTES = 1024 * 1024 * 1024
+
 // dist/index.html は /_expo/... の絶対パスを参照するため views:// では解決できない。
 // 同梱した Web バンドルを 127.0.0.1 で配信し、同じサーバーで Calibre プロキシも提供する。
 function startLocalServer(): { origin: string; appUrl: string } {
@@ -19,6 +24,7 @@ function startLocalServer(): { origin: string; appUrl: string } {
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
+    maxRequestBodySize: MAX_PROXY_UPLOAD_BYTES,
     async fetch(request) {
       const target = resolveCalibreTarget(request.url)
       if (target) {
