@@ -8,7 +8,7 @@ import { logger } from "@/utils/logger"
 import * as DocumentPicker from "expo-document-picker"
 import { observer } from "mobx-react-lite"
 import { getSnapshot } from "mobx-state-tree"
-import { useRef } from "react"
+import { useRef, useState } from "react"
 import { useForm } from "react-hook-form"
 import { Body } from "./Body"
 import { CloseButton } from "./CloseButton"
@@ -127,8 +127,9 @@ export const BookEditModal = observer((props: BookEditModalProps) => {
                   }
                 : undefined
 
-            selectedBook.update(selectedLibrary.id, value, updateFields, formatChanges)
-            props.modal.closeModal()
+            // 保存＝HTTP アップロード完了まで Promise を返し、
+            // テンプレート側でローディング表示と成功時クローズを行う。
+            return selectedBook.update(selectedLibrary.id, value, updateFields, formatChanges)
           },
         },
       }}
@@ -158,6 +159,7 @@ export function BookEditModalTemplate(props: BookEditModalTemplateProps) {
   const form = useForm<MetadataSnapshotIn, unknown, MetadataSnapshotIn>({
     defaultValues,
   })
+  const [saving, setSaving] = useState(false)
 
   return (
     <Root width="94%" maxWidth={960} maxHeight="92%">
@@ -165,6 +167,7 @@ export function BookEditModalTemplate(props: BookEditModalTemplateProps) {
         <Heading isTruncated={true} tx={"modal.bookEditModal.title"} />
         <CloseButton
           onPress={() => {
+            if (saving) return
             props.modal.closeModal()
           }}
         />
@@ -190,23 +193,39 @@ export function BookEditModalTemplate(props: BookEditModalTemplateProps) {
       </Body>
       <Footer>
         <Button
-          onPress={form.handleSubmit((value) => {
+          onPress={form.handleSubmit(async (value) => {
+            if (saving) return
             logger.debug("BookEditModal dirty fields", form.formState.dirtyFields)
             if (props.modal.params!.onOKPress) {
-              props.modal.params!.onOKPress(value, Object.keys(form.formState.dirtyFields))
+              setSaving(true)
+              try {
+                const ok = await props.modal.params!.onOKPress(
+                  value,
+                  Object.keys(form.formState.dirtyFields),
+                )
+                // アップロード成功時のみモーダルを閉じる。失敗時はエラーモーダルを見て再試行できる
+                if (ok === true) {
+                  props.modal.closeModal()
+                }
+              } catch (error) {
+                logger.warn("BookEditModal save failed", error)
+              } finally {
+                setSaving(false)
+              }
             }
-            //props.modal.closeModal()
           })}
           tx={"common.ok"}
-          disabled={Object.keys(form.formState.dirtyFields).length <= 0}
+          disabled={saving || Object.keys(form.formState.dirtyFields).length <= 0}
           variant="solid"
         />
         <Button
           onPress={() => {
+            if (saving) return
             props.modal.closeModal()
           }}
           tx={"common.cancel"}
           marginLeft={"$1"}
+          disabled={saving}
         />
       </Footer>
     </Root>

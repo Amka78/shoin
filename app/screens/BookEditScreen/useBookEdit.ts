@@ -4,6 +4,7 @@ import type { ApppNavigationProp } from "@/navigators/types"
 import { api } from "@/services/api"
 import type { AddedFormatEntry } from "@/services/api/api.types"
 import { loadFileToDataUrl } from "@/utils/loadFileToDataUrl"
+import { logger } from "@/utils/logger"
 import { useNavigation } from "@react-navigation/native"
 import * as DocumentPicker from "expo-document-picker"
 import { getSnapshot } from "mobx-state-tree"
@@ -33,7 +34,7 @@ export function useBookEdit() {
 
   const pendingAddedFormats = useRef<AddedFormatEntry[]>([])
 
-  const submitHandler = useLatestCallback(async (value: MetadataFormValues) => {
+  const submitHandler = useLatestCallback(async (value: MetadataFormValues): Promise<boolean> => {
     const updatedValue = hasLangNames
       ? toLanguageNamesForUpdate(value, langNames)
       : toLanguageNamesForUpdate(value, {})
@@ -54,9 +55,27 @@ export function useBookEdit() {
           }
         : undefined
 
-    selectedBook.update(selectedLibrary.id, updatedValue, Object.keys(updatedValue), formatChanges)
+    // HTTP アップロード完了まで await し、保存ボタンのローディングは
+    // アップロードの開始から終了まで表示される。失敗時は画面を維持して再試行できる。
+    let ok: boolean
+    try {
+      ok = await selectedBook.update(
+        selectedLibrary.id,
+        updatedValue,
+        Object.keys(updatedValue),
+        formatChanges,
+      )
+    } catch (error) {
+      logger.warn("BookEdit submit failed", error)
+      return false
+    }
+    if (!ok) {
+      return false
+    }
+
     calibreRootStore.bumpBookThumbnailRevision(selectedLibrary.id, selectedBook.id)
     navigation.goBack()
+    return true
   })
 
   const onSubmit = form.handleSubmit(submitHandler)

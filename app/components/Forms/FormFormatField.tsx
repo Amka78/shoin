@@ -1,5 +1,8 @@
 import { HStack, IconButton, Input, Pressable, Text, VStack } from "@/components"
+import { usePalette } from "@/theme"
+import { useState } from "react"
 import { Controller, type ControllerProps, type FieldValues } from "react-hook-form"
+import { ActivityIndicator } from "react-native"
 
 type UploadResult = {
   success: boolean
@@ -22,6 +25,22 @@ const normalizeFormat = (value: string | undefined | null) => {
 export function FormFormatField<T extends FieldValues>(props: FormFormatFieldProps<T>) {
   const { control, name, rules, shouldUnregister, defaultValue, disabled, testID, onUploadFormat } =
     props
+  const palette = usePalette()
+  const [uploading, setUploading] = useState(false)
+
+  // ファイル選択〜データ URL 変換（=ユーザー視点のアップロード開始）から
+  // 変換完了までをローディング状態にする。重複実行も防ぐ。
+  const runUpload = async (params: { targetFormat?: string }) => {
+    if (!onUploadFormat || uploading) {
+      return undefined
+    }
+    setUploading(true)
+    try {
+      return await onUploadFormat(params)
+    } finally {
+      setUploading(false)
+    }
+  }
 
   return (
     <Controller
@@ -55,28 +74,19 @@ export function FormFormatField<T extends FieldValues>(props: FormFormatFieldPro
         }
 
         const handleReplace = async (index: number) => {
-          if (!onUploadFormat) {
-            return
-          }
-
-          const targetFormat = formats[index]
-          const result = await onUploadFormat({ targetFormat })
+          const result = await runUpload({ targetFormat: formats[index] })
           if (!result?.success) {
             return
           }
 
-          const replacedFormat = normalizeFormat(result.format) || targetFormat
+          const replacedFormat = normalizeFormat(result.format) || formats[index]
           const nextFormats = [...formats]
           nextFormats[index] = replacedFormat
           updateFormats(nextFormats)
         }
 
         const handleAdd = async () => {
-          if (!onUploadFormat) {
-            return
-          }
-
-          const result = await onUploadFormat({})
+          const result = await runUpload({})
           if (!result?.success) {
             return
           }
@@ -94,6 +104,10 @@ export function FormFormatField<T extends FieldValues>(props: FormFormatFieldPro
         }
 
         const handleDelete = (index: number) => {
+          if (uploading) {
+            return
+          }
+
           const targetFormat = formats[index]
           if (!targetFormat) {
             return
@@ -117,20 +131,29 @@ export function FormFormatField<T extends FieldValues>(props: FormFormatFieldPro
                     void handleReplace(index)
                   }}
                   testID={`${baseTestId}-format-${index}`}
+                  disabled={uploading}
                 >
                   <Input flex={1} width="$full" pointerEvents="none">
                     <Text>{format}</Text>
                   </Input>
                 </Pressable>
-                <IconButton
-                  name="plus"
-                  iconSize="sm"
-                  testID={`${baseTestId}-plus-${index}`}
-                  onPress={() => {
-                    void handleAdd()
-                  }}
-                />
-                {formats.length > 1 ? (
+                {uploading ? (
+                  <ActivityIndicator
+                    size="small"
+                    color={palette.textSecondary}
+                    testID={`${baseTestId}-uploading-${index}`}
+                  />
+                ) : (
+                  <IconButton
+                    name="plus"
+                    iconSize="sm"
+                    testID={`${baseTestId}-plus-${index}`}
+                    onPress={() => {
+                      void handleAdd()
+                    }}
+                  />
+                )}
+                {formats.length > 1 && !uploading ? (
                   <IconButton
                     name="minus"
                     iconSize="sm"

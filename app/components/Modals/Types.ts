@@ -57,7 +57,7 @@ export type ModalStackParams = {
     selectedBook?: Book
     fieldMetadataList?: FieldMetadataMap
     tagBrowser?: Category[]
-    onOKPress?: (value: MetadataSnapshotIn, editFields: string[]) => void
+    onOKPress?: (value: MetadataSnapshotIn, editFields: string[]) => unknown
   }
   BookOcrReviewModal: {
     imageUrl: string

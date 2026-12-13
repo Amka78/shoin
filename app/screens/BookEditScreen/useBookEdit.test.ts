@@ -115,9 +115,10 @@ describe("useBookEdit", () => {
     useFormMock.mockReturnValue(
       mockForm as unknown as ReturnType<(typeof reactHookForm)["useForm"]>,
     )
+    mockUpdate.mockResolvedValue(true)
     mockHandleSubmit.mockImplementation((fn) => {
-      return () => {
-        fn({
+      return async () => {
+        return await fn({
           title: "Test Book",
           authors: ["Author 1"],
           languages: ["English", "Japanese"],
@@ -157,26 +158,26 @@ describe("useBookEdit", () => {
     expect(typeof result.current.onSubmit).toBe("function")
   })
 
-  test("onSubmit calls selectedBook.update with correct params", () => {
+  test("onSubmit calls selectedBook.update with correct params", async () => {
     const { result } = renderHook(() => useBookEdit())
 
-    result.current.onSubmit()
+    await result.current.onSubmit()
 
     expect(mockUpdate).toHaveBeenCalled()
   })
 
-  test("onSubmit calls navigation.goBack after update", () => {
+  test("onSubmit calls navigation.goBack after update", async () => {
     const { result } = renderHook(() => useBookEdit())
 
-    result.current.onSubmit()
+    await result.current.onSubmit()
 
     expect(mockGoBack).toHaveBeenCalled()
   })
 
-  test("onSubmit bumps thumbnail revision after updating the book", () => {
+  test("onSubmit bumps thumbnail revision after updating the book", async () => {
     const { result } = renderHook(() => useBookEdit())
 
-    result.current.onSubmit()
+    await result.current.onSubmit()
 
     expect(mockBumpBookThumbnailRevision).toHaveBeenCalledWith("lib1", 1)
   })
@@ -187,10 +188,10 @@ describe("useBookEdit", () => {
     expect(mockHandleSubmit).toHaveBeenCalled()
   })
 
-  test("update is called with library id and form values", () => {
+  test("update is called with library id and form values", async () => {
     const { result } = renderHook(() => useBookEdit())
 
-    result.current.onSubmit()
+    await result.current.onSubmit()
 
     expect(mockUpdate).toHaveBeenCalledWith(
       "lib1",
@@ -202,6 +203,18 @@ describe("useBookEdit", () => {
       expect.arrayContaining(["title", "authors", "languages", "formats"]),
       undefined,
     )
+  })
+
+  test("onSubmit does not navigate back when the update fails", async () => {
+    mockUpdate.mockResolvedValue(false)
+    const { result } = renderHook(() => useBookEdit())
+
+    const ok = await result.current.onSubmit()
+
+    expect(ok).toBe(false)
+    expect(mockUpdate).toHaveBeenCalled()
+    expect(mockGoBack).not.toHaveBeenCalled()
+    expect(mockBumpBookThumbnailRevision).not.toHaveBeenCalled()
   })
 
   test("useForm is called with correct type parameters", () => {
@@ -308,10 +321,10 @@ describe("useBookEdit", () => {
     expect(uploaded).toEqual({ success: false })
   })
 
-  test("onSubmit forwards the language values currently held by the edit form", () => {
+  test("onSubmit forwards the language values currently held by the edit form", async () => {
     mockHandleSubmit.mockImplementationOnce((fn) => {
-      return () => {
-        fn({
+      return async () => {
+        return await fn({
           title: "Test Book",
           authors: ["Author 1"],
           languages: ["English", "Japanese"],
@@ -321,7 +334,7 @@ describe("useBookEdit", () => {
 
     const { result } = renderHook(() => useBookEdit())
 
-    result.current.onSubmit()
+    await result.current.onSubmit()
 
     expect(mockUpdate).toHaveBeenCalledWith(
       "lib1",
