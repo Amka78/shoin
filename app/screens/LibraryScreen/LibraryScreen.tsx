@@ -61,8 +61,8 @@ import {
   getNextLeftSideMenuSelectionState,
   parseQueryParts,
 } from "./librarySearchState"
-import { useLibrary } from "./useLibrary"
 import { useDesktopSetupModals } from "./useDesktopSetupModals"
+import { useLibrary } from "./useLibrary"
 import { useLibraryScrollPosition } from "./useLibraryScrollPosition"
 
 type LibrarySearchHeaderProps = {
@@ -935,6 +935,18 @@ export const LibraryScreen: FC = observer(() => {
             queryLength: query.length,
             query: query.slice(0, 120),
           })
+          // クリックは「この検索条件だけで検索」。条件の追加は長押しのみ。
+          setItemOperators({})
+          setItemCalibreOperators({})
+          libraryHook.setHeaderSearchText(query)
+          await libraryHook.onSearch(query)
+          perfLog("search", "menu.done", {
+            queryLength: query.length,
+            totalMs: Math.round((perfNow() - start) * 10) / 10,
+          })
+        }}
+        onNodeLongPress={async (query) => {
+          // 長押しは既存の検索条件へ追加（選択済みなら解除）
           const nextSelectionState = getNextLeftSideMenuSelectionState({
             currentSearchText: libraryHook.headerSearchText,
             clickedQuery: query,
@@ -948,10 +960,6 @@ export const LibraryScreen: FC = observer(() => {
           setItemOperators(nextSelectionState.nextOperators)
           libraryHook.setHeaderSearchText(nextSelectionState.nextQuery)
           await libraryHook.onSearch(nextSelectionState.nextQuery)
-          perfLog("search", "menu.done", {
-            queryLength: nextSelectionState.nextQuery.length,
-            totalMs: Math.round((perfNow() - start) * 10) / 10,
-          })
         }}
         onItemOperatorChange={async (itemKey, op) => {
           const nextOperators = { ...itemOperators, [itemKey]: op }
@@ -977,12 +985,6 @@ export const LibraryScreen: FC = observer(() => {
             libraryHook.setHeaderSearchText(nextQuery)
             await libraryHook.onSearch(nextQuery)
           }
-        }}
-        onSubCategoryLongPress={(name) => {
-          setItemOperators({})
-          setItemCalibreOperators({})
-          libraryHook.setHeaderSearchText(name)
-          libraryHook.onSearch(name)
         }}
         tagBrowser={selectedLibrary?.tagBrowser ?? []}
         itemOperators={itemOperators}

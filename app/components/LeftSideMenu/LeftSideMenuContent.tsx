@@ -1,16 +1,16 @@
+import { LeftSideMenuItem } from "@/components"
 import { useIncrementalRender } from "@/hooks/useIncrementalRender"
 import type { Category } from "@/models/calibre"
 import { ScrollView } from "@gluestack-ui/themed"
 import { observer } from "mobx-react-lite"
 
-import { LeftSideMenuItem } from "@/components"
 import {
+  type CalibreFieldOperator,
+  type QueryOperator,
   buildItemKey,
   buildTagQuery,
-  type CalibreFieldOperator,
   nextCalibreOperator,
   normalizeTagQuery,
-  type QueryOperator,
 } from "./leftSideMenuQuery"
 
 export type LeftSideMenuContentProps = {
@@ -19,7 +19,7 @@ export type LeftSideMenuContentProps = {
   itemOperators?: Record<string, QueryOperator>
   itemCalibreOperators?: Record<string, CalibreFieldOperator>
   onNodePress: (nodeName: string) => Promise<void>
-  onSubCategoryLongPress?: (name: string) => void
+  onNodeLongPress?: (query: string) => void
   onItemOperatorChange?: (itemKey: string, op: QueryOperator) => void
   onItemCalibreOperatorChange?: (
     categoryKey: string,
@@ -146,6 +146,7 @@ const NodeItem = ({
   depth,
   categoryKey,
   onPress,
+  onLongPress,
   selectedNames,
   itemOperators,
   itemCalibreOperators,
@@ -156,6 +157,7 @@ const NodeItem = ({
   depth: number
   categoryKey: string
   onPress: (query: string) => Promise<void>
+  onLongPress?: (query: string) => void
   selectedNames?: string[]
   itemOperators?: Record<string, QueryOperator>
   itemCalibreOperators?: Record<string, CalibreFieldOperator>
@@ -179,6 +181,10 @@ const NodeItem = ({
     await onPress(query)
   }
 
+  const handleLongPress = () => {
+    onLongPress?.(query)
+  }
+
   const handleOperatorToggle = () => {
     onItemOperatorChange?.(itemKey, operator === "AND" ? "OR" : "AND")
   }
@@ -194,6 +200,7 @@ const NodeItem = ({
       count={node.count}
       name={node.name}
       onLastNodePress={handlePress}
+      onLastNodeLongPress={handleLongPress}
       selected={isSelected}
       operator={operator}
       onOperatorToggle={isSelected && !isLastSelected ? handleOperatorToggle : undefined}
@@ -208,6 +215,7 @@ const NodeList = ({
   depth,
   categoryKey,
   onPress,
+  onLongPress,
   selectedNames,
   itemOperators,
   itemCalibreOperators,
@@ -218,6 +226,7 @@ const NodeList = ({
   depth: number
   categoryKey: string
   onPress: (query: string) => Promise<void>
+  onLongPress?: (query: string) => void
   selectedNames?: string[]
   itemOperators?: Record<string, QueryOperator>
   itemCalibreOperators?: Record<string, CalibreFieldOperator>
@@ -240,6 +249,7 @@ const NodeList = ({
           depth={depth}
           categoryKey={categoryKey}
           onPress={onPress}
+          onLongPress={onLongPress}
           selectedNames={selectedNames}
           itemOperators={itemOperators}
           itemCalibreOperators={itemCalibreOperators}
@@ -255,7 +265,7 @@ const SubCategoryItem = ({
   subCategory,
   categoryKey,
   onPress,
-  onSubCategoryLongPress,
+  onLongPress,
   selectedNames,
   itemOperators,
   itemCalibreOperators,
@@ -265,7 +275,7 @@ const SubCategoryItem = ({
   subCategory: MenuSubCategory
   categoryKey: string
   onPress: (query: string) => Promise<void>
-  onSubCategoryLongPress?: (name: string) => void
+  onLongPress?: (query: string) => void
   selectedNames?: string[]
   itemOperators?: Record<string, QueryOperator>
   itemCalibreOperators?: Record<string, CalibreFieldOperator>
@@ -290,6 +300,10 @@ const SubCategoryItem = ({
     await onPress(query)
   }
 
+  const handleLongPress = () => {
+    onLongPress?.(query)
+  }
+
   const handleOperatorToggle = () => {
     onItemOperatorChange?.(itemKey, operator === "AND" ? "OR" : "AND")
   }
@@ -305,7 +319,7 @@ const SubCategoryItem = ({
       count={subCategory.count}
       name={subCategory.name}
       onLastNodePress={handlePress}
-      onSubCategoryLongPress={onSubCategoryLongPress}
+      onLastNodeLongPress={handleLongPress}
       selected={isSelected}
       operator={operator}
       onOperatorToggle={isSelected && !isLastSelected ? handleOperatorToggle : undefined}
@@ -318,6 +332,7 @@ const SubCategoryItem = ({
           depth={2}
           categoryKey={categoryKey}
           onPress={onPress}
+          onLongPress={onLongPress}
           selectedNames={selectedNames}
           itemOperators={itemOperators}
           itemCalibreOperators={itemCalibreOperators}
@@ -333,7 +348,7 @@ const SubCategoryList = ({
   subCategories,
   categoryKey,
   onPress,
-  onSubCategoryLongPress,
+  onLongPress,
   selectedNames,
   itemOperators,
   itemCalibreOperators,
@@ -343,7 +358,7 @@ const SubCategoryList = ({
   subCategories: MenuSubCategory[]
   categoryKey: string
   onPress: (query: string) => Promise<void>
-  onSubCategoryLongPress?: (name: string) => void
+  onLongPress?: (query: string) => void
   selectedNames?: string[]
   itemOperators?: Record<string, QueryOperator>
   itemCalibreOperators?: Record<string, CalibreFieldOperator>
@@ -365,7 +380,7 @@ const SubCategoryList = ({
           subCategory={subCategory}
           categoryKey={categoryKey}
           onPress={onPress}
-          onSubCategoryLongPress={onSubCategoryLongPress}
+          onLongPress={onLongPress}
           selectedNames={selectedNames}
           itemOperators={itemOperators}
           itemCalibreOperators={itemCalibreOperators}
@@ -380,7 +395,7 @@ const SubCategoryList = ({
 const CategoryItem = ({
   category,
   onPress,
-  onSubCategoryLongPress,
+  onLongPress,
   selectedNames,
   itemOperators,
   itemCalibreOperators,
@@ -389,7 +404,7 @@ const CategoryItem = ({
 }: {
   category: Category
   onPress: (query: string) => Promise<void>
-  onSubCategoryLongPress?: (name: string) => void
+  onLongPress?: (query: string) => void
   selectedNames?: string[]
   itemOperators?: Record<string, QueryOperator>
   itemCalibreOperators?: Record<string, CalibreFieldOperator>
@@ -423,6 +438,7 @@ const CategoryItem = ({
           depth={1}
           categoryKey={category.category}
           onPress={onPress}
+          onLongPress={onLongPress}
           selectedNames={selectedNames}
           itemOperators={itemOperators}
           itemCalibreOperators={itemCalibreOperators}
@@ -434,7 +450,7 @@ const CategoryItem = ({
           subCategories={subCategories}
           categoryKey={category.category}
           onPress={onPress}
-          onSubCategoryLongPress={onSubCategoryLongPress}
+          onLongPress={onLongPress}
           selectedNames={selectedNames}
           itemOperators={itemOperators}
           itemCalibreOperators={itemCalibreOperators}
@@ -462,7 +478,7 @@ export const LeftSideMenuContent = observer((props: LeftSideMenuContentProps) =>
           key={category.name}
           category={category}
           onPress={props.onNodePress}
-          onSubCategoryLongPress={props.onSubCategoryLongPress}
+          onLongPress={props.onNodeLongPress}
           selectedNames={props.selectedNames}
           itemOperators={props.itemOperators}
           itemCalibreOperators={props.itemCalibreOperators}

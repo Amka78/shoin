@@ -12,7 +12,7 @@ export type LeftSideMenuItemProps = {
   mode?: "category" | "subCategory" | "node"
   depth?: number
   onLastNodePress?: () => void
-  onSubCategoryLongPress?: (name: string) => void
+  onLastNodeLongPress?: () => void
   selected?: boolean
   operator?: "AND" | "OR"
   onOperatorToggle?: () => void
@@ -51,7 +51,12 @@ export function LeftSideMenuItem({ mode = "category", ...restProps }: LeftSideMe
 
   return (
     <>
-      <Pressable onPress={handlePress}>
+      <Pressable
+        onPress={handlePress}
+        onLongPress={
+          mode !== "category" && props.onLastNodeLongPress ? props.onLastNodeLongPress : undefined
+        }
+      >
         <HStack
           alignItems={"center"}
           marginHorizontal={"$0.5"}
@@ -75,13 +80,7 @@ export function LeftSideMenuItem({ mode = "category", ...restProps }: LeftSideMe
               </Text>
             </Pressable>
           )}
-          <Pressable
-            onLongPress={
-              mode === "subCategory" && props.onSubCategoryLongPress
-                ? () => props.onSubCategoryLongPress?.(props.name)
-                : undefined
-            }
-          >
+          <Pressable pointerEvents="none">
             <Text fontSize={"$md"}>{props.name}</Text>
           </Pressable>
           {props.selected && props.onOperatorToggle && (
