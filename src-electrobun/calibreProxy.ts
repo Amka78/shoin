@@ -134,6 +134,13 @@ export async function proxyCalibreRequest(
       ...(hasBody ? { duplex: "half" } : {}),
     } as RequestInit)
 
+    // TEMP DIAGNOSTIC: webp 本の画像 fetch 失敗の原因切り分け用。確認後に削除予定。
+    if (target.pathname.includes("/book-file/")) {
+      console.log(
+        `[webp-diag] proxy ${request.method} ${upstream.status} ${target.pathname.slice(-60)}`,
+      )
+    }
+
     const responseHeaders = new Headers()
     upstream.headers.forEach((value, key) => {
       if (HOP_BY_HOP_HEADERS.has(key.toLowerCase())) return
@@ -166,7 +173,11 @@ export async function proxyCalibreRequest(
       statusText: upstream.statusText,
       headers: responseHeaders,
     })
-  } catch {
+  } catch (error) {
+    // TEMP DIAGNOSTIC: webp 本の画像 fetch 失敗の原因切り分け用。確認後に削除予定。
+    if (target.pathname.includes("/book-file/")) {
+      console.log(`[webp-diag] proxy THREW ${target.pathname.slice(-60)} ${String(error)}`)
+    }
     return new Response("Calibre proxy request failed", { status: 502, headers: cors })
   }
 }

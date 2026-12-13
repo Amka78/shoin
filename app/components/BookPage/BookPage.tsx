@@ -1,5 +1,6 @@
 import { Image, type ImageProps } from "@/components"
-import { useState } from "react"
+import { logger } from "@/utils/logger"
+import { useEffect, useState } from "react"
 import { useWindowDimensions } from "react-native"
 
 export type BookImageProps = ImageProps & {
@@ -51,6 +52,15 @@ export function BookPage(props: BookImageProps) {
 
   const sourceUri = getSourceUri(props.source)
 
+  // TEMP DIAGNOSTIC: webp 表示時の画像再読み込みループ特定用。確認後に削除予定。
+  useEffect(() => {
+    const uriTail = sourceUri?.slice(-44)
+    logger.debug("[webp-diag] BookPage mount", { uriTail })
+    return () => {
+      logger.debug("[webp-diag] BookPage unmount", { uriTail })
+    }
+  }, [sourceUri])
+
   // Adjust state during render (React's documented pattern): when the URI is
   // unchanged, keep the previous source object so expo-image skips its
   // loading transition.
@@ -76,6 +86,12 @@ export function BookPage(props: BookImageProps) {
       contentFit={"contain"}
       pointerEvents="none"
       onLoad={(e) => {
+        // TEMP DIAGNOSTIC: webp 表示時の画像再読み込みループ特定用。確認後に削除予定。
+        logger.debug("[webp-diag] BookPage onLoad", {
+          uriTail: sourceUri?.slice(-44),
+          w: e?.source?.width,
+          h: e?.source?.height,
+        })
         if (!e?.source?.height || !e?.source?.width) {
           // Web can omit source dimensions; fall back to window size.
           setSourceDimension({ height: viewportHeight, width: viewportWidth })

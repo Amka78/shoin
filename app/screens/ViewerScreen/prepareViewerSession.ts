@@ -9,7 +9,7 @@ import {
   reCacheMissingImages,
   verifyCachedBookImages,
 } from "@/utils/bookImageCache"
-import { getCalibreRequestBase } from "@/utils/calibreProxy"
+import { getCalibreRequestBase, rebasePersistedBookFileUrl } from "@/utils/calibreProxy"
 import { isCalibreHtmlViewerFormat, isCalibreSerializedHtmlPath } from "@/utils/calibreHtmlViewer"
 import { isNetworkAvailable } from "@/utils/network"
 import { Platform } from "react-native"
@@ -174,12 +174,15 @@ export async function prepareViewerSession({
       reportProgress(onProgress, "viewerPreparation.verifyingCache")
 
       const { allExist, missingIndices } = await verifyCachedBookImages(cachedPaths)
-      // Web の cachedPath はリモート URL。以前のベース URL（プロキシ導入前など）で
-      // 保存されていると画像が読めないため、現在のベースと違えば作り直す。
-      const canRebuildWebUrls = Platform.OS === "web" && selectedBook.path.length > 0
+      // Web の cachedPath はリモート URL。以前のベース URL（起動ごとに変わる
+      // プロキシポート、プロキシ導入前など）で保存されていると画像が読めないため、
+      // 現在のベースと違えば作り直す。パス一覧（selectedBook.path）が未解決でも
+      // 判定できるよう、stale 検出は path.length に依存させない。
+      const isWeb = Platform.OS === "web"
       const usesStaleBaseUrl =
-        canRebuildWebUrls &&
+        isWeb &&
         cachedPaths.some((path) => isRemoteBookImagePath(path) && !path.startsWith(requestBaseUrl))
+      const canRebuildWebUrls = isWeb && selectedBook.path.length > 0
 
       if (!allExist || usesStaleBaseUrl) {
         const online = await isNetworkAvailable()
@@ -194,26 +197,35 @@ export async function prepareViewerSession({
 
         const hash = selectedBook.hash ?? history.bookHash ?? 0
         const size = selectedBook.metaData?.formatSizes.get(format) ?? 0
-        const updatedPaths = canRebuildWebUrls
-          ? await cacheBookImages({
-              bookId: selectedBook.id,
-              format,
-              libraryId: selectedLibrary.id,
-              baseUrl: requestBaseUrl,
-              size,
-              hash,
-              pathList: selectedBook.path.slice(),
-            })
-          : await reCacheMissingImages({
-              bookId: selectedBook.id,
-              format,
-              libraryId: selectedLibrary.id,
-              baseUrl: requestBaseUrl,
-              size,
-              hash,
-              cachedPaths: history.cachedPath.slice(),
-              missingIndices,
-            })
+        let updatedPaths: string[]
+        if (canRebuildWebUrls) {
+          updatedPaths = await cacheBookImages({
+            bookId: selectedBook.id,
+            format,
+            libraryId: selectedLibrary.id,
+            baseUrl: requestBaseUrl,
+            size,
+            hash,
+            pathList: selectedBook.path.slice(),
+          })
+        } else if (isWeb && usesStaleBaseUrl) {
+          // パス一覧が未解決で cacheBookImages で作り直せない場合は、
+          // 永続 URL のベース部分だけを現在のベースに付け替える。
+          updatedPaths = cachedPaths.map(
+            (path) => rebasePersistedBookFileUrl(path, requestBaseUrl) ?? path,
+          )
+        } else {
+          updatedPaths = await reCacheMissingImages({
+            bookId: selectedBook.id,
+            format,
+            libraryId: selectedLibrary.id,
+            baseUrl: requestBaseUrl,
+            size,
+            hash,
+            cachedPaths: history.cachedPath.slice(),
+            missingIndices,
+          })
+        }
 
         history.setCachePath(updatedPaths)
         history.setCacheVerified(true)

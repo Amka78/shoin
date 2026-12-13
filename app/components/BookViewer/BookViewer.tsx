@@ -158,15 +158,27 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
       isSinglePagePdfMode,
       platformOS: Platform.OS,
     })
+  // web の idle スナップがページ送りの scrollToIndex と競合しないよう、
+  // 最後にプログラム的なスクロールが指示された時刻（performance.now()）を記録する。
+  const lastProgrammaticScrollRef = useRef(0)
   const flashListInstanceRef = useRef<FlashListRef<number | FacingPageType>>(null)
   const flashListDisplayStateRef = useRef({ itemCount: 0, useReversedData: false })
   const flashListRef = useRef<FlashListHandle>({
     scrollToIndex: (params) => {
+      if (typeof performance !== "undefined") {
+        lastProgrammaticScrollRef.current = performance.now()
+      }
       const mappedIndex = mapBookViewerIndex(
         params.index,
         flashListDisplayStateRef.current.itemCount,
         flashListDisplayStateRef.current.useReversedData,
       )
+      // TEMP DIAGNOSTIC: webp 表示時のスクロールループ原因特定用。確認後に削除予定。
+      logger.debug("[webp-diag] scrollToIndex", {
+        index: params.index,
+        mappedIndex,
+        animated: params.animated,
+      })
 
       return (
         flashListInstanceRef.current?.scrollToIndex({
@@ -513,13 +525,44 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
       return undefined
     }
 
+    // TEMP DIAGNOSTIC: webp 表示時のスクロールループ原因特定用。確認後に削除予定。
+    logger.debug("[webp-diag] snap effect setup", {
+      clientWidth: node.clientWidth,
+      scrollWidth: node.scrollWidth,
+      clientHeight: node.clientHeight,
+      scrollHeight: node.scrollHeight,
+      dataLength: data.length,
+      estimatedItemSize,
+      useReversedData,
+    })
+    let lastDiagLogAt = 0
+    const diagLog = (payload: Record<string, unknown>, force = false) => {
+      const now = performance.now()
+      if (!force && now - lastDiagLogAt < 200) return
+      lastDiagLogAt = now
+      logger.debug("[webp-diag] snap", payload)
+    }
+
     // スクロールが止まってからスナップするまでの待機時間
     const scrollIdleMs = 120
     const pageSize = estimatedItemSize
+    // サブピクセル誤差でスナップが ping-pong しないための不感帯
+    // （ページ送りの scrollToIndex とも競合し得るので、ページ幅の 2% は許容する）
+    const deadZonePx = Math.max(4, pageSize * 0.02)
+    const minSnapIntervalMs = 250
+    // ページ送り等のプログラム的スクロール直後はスナップを抑止する時間
+    const programmaticScrollGraceMs = 500
     let idleTimer: ReturnType<typeof setTimeout> | undefined
+    let lastSnapAt = 0
 
     const snapToNearestPage = () => {
       if (pageSize <= 0 || data.length === 0) {
+        return
+      }
+
+      const lastScrollAt = lastProgrammaticScrollRef.current
+      if (lastScrollAt !== 0 && performance.now() - lastScrollAt < programmaticScrollGraceMs) {
+        diagLog({ reason: "grace", scrollLeft: node.scrollLeft })
         return
       }
 
@@ -529,11 +572,31 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
       )
       // overrideItemLayout により1アイテム = pageSize が保証されるので、
       // 境界までの差が誤差程度なら何もしない（スナップの無限ループ防止）
-      if (Math.abs(node.scrollLeft - physicalIndex * pageSize) <= 2) {
+      if (Math.abs(node.scrollLeft - physicalIndex * pageSize) <= deadZonePx) {
+        diagLog({ reason: "deadzone", scrollLeft: node.scrollLeft, physicalIndex })
         return
       }
 
-      scrollToIndex(mapBookViewerIndex(physicalIndex, data.length, useReversedData), true)
+      // animated: false にすることで、スナップのアニメーションが次の scroll イベントを
+      // 生み、再びスナップが走る連鎖（scroll → snap → scroll）を防ぐ。
+      const now = performance.now()
+      if (now - lastSnapAt < minSnapIntervalMs) {
+        diagLog({ reason: "interval", scrollLeft: node.scrollLeft, physicalIndex })
+        return
+      }
+      lastSnapAt = now
+      diagLog(
+        {
+          reason: "fired",
+          scrollLeft: node.scrollLeft,
+          physicalIndex,
+          pageSize,
+          scrollWidth: node.scrollWidth,
+          clientWidth: node.clientWidth,
+        },
+        true,
+      )
+      scrollToIndex(mapBookViewerIndex(physicalIndex, data.length, useReversedData), false)
     }
 
     const onScroll = () => {

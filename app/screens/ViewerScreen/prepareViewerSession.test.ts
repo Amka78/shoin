@@ -198,6 +198,49 @@ describe("prepareViewerSession", () => {
     expect(setCachePath).toHaveBeenCalledWith(rebuilt)
   })
 
+  test("rebases stale proxy URLs even when the book path list is unresolved", async () => {
+    const selectedBook = createBook({ path: [] })
+    const setCachePath = vi.fn()
+    const stores = createStores({
+      selectedBook,
+      readingHistories: [
+        {
+          libraryId: "library-1",
+          bookId: 1,
+          format: "EPUB",
+          cachedPath: [
+            "http://127.0.0.1:61846/__calibre/https%3A%2F%2Fserver.example/book-file/1/EPUB/100/101/page-1.jpg?library_id=library-1",
+            "http://127.0.0.1:61846/__calibre/https%3A%2F%2Fserver.example/book-file/1/EPUB/100/101/page-2.jpg?library_id=library-1",
+          ],
+          setCachePath,
+          setCacheVerified: vi.fn(),
+        },
+      ],
+    })
+
+    vi.spyOn(bookImageCache, "verifyCachedBookImages").mockResolvedValue({
+      allExist: true,
+      missingIndices: [],
+    })
+    vi.spyOn(network, "isNetworkAvailable").mockResolvedValue(true)
+    const cacheBookImagesSpy = vi.spyOn(bookImageCache, "cacheBookImages")
+
+    await prepareViewerSession({
+      request: {
+        bookId: 1,
+        libraryId: "library-1",
+        format: "EPUB",
+      },
+      ...stores,
+    })
+
+    expect(cacheBookImagesSpy).not.toHaveBeenCalled()
+    expect(setCachePath).toHaveBeenCalledWith([
+      "https://server.example/book-file/1/EPUB/100/101/page-1.jpg?library_id=library-1",
+      "https://server.example/book-file/1/EPUB/100/101/page-2.jpg?library_id=library-1",
+    ])
+  })
+
   test("converts and caches image pages when history does not exist", async () => {
     const selectedBook = createBook()
     const addReadingHistory = vi.fn()

@@ -27,12 +27,48 @@ import { gluestackConfig, customFontsToLoad } from "./theme"
 import { logger } from "./utils/logger"
 import { installLogSink } from "./utils/logSink"
 import * as storage from "./utils/storage"
+import { installWebViewportGuard } from "./utils/webViewportGuard"
 
 const IS_STORYBOOK_ENABLED = process.env.EXPO_PUBLIC_STORYBOOK_ENABLED === "true"
 
 // 開発中だけ、ログをローカルの受け口（logs/*.ndjson）へも流す。
 // scripts/logSink.ts を起動していなければ自動で無効化されるので、本番・通常起動には影響しない。
 installLogSink()
+
+// ウィンドウレベルのスクロールバー出現 ↔ ウィンドウ尺寸変化のフィードバックを防ぐ。
+installWebViewportGuard()
+
+// TEMP DIAGNOSTIC: webp 本の初回画像 fetch 失敗の HTTP ステータス特定用。確認後に削除予定。
+if (Platform.OS === "web" && typeof window !== "undefined") {
+  const diagWindow = window as unknown as Record<string, unknown>
+  if (!diagWindow.__fetchDiag) {
+    diagWindow.__fetchDiag = true
+    logger.debug("[webp-diag] fetch wrapper installed")
+    const originalFetch = window.fetch.bind(window)
+    window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url
+      const isBookFile = url.includes("/book-file/")
+      try {
+        const response = await originalFetch(input, init)
+        if (isBookFile) {
+          logger.debug("[webp-diag] fetch response", {
+            status: response.status,
+            urlTail: url.slice(-60),
+          })
+        }
+        return response
+      } catch (error) {
+        if (isBookFile) {
+          logger.debug("[webp-diag] fetch threw", {
+            message: String(error),
+            urlTail: url.slice(-60),
+          })
+        }
+        throw error
+      }
+    }
+  }
+}
 
 // Set up Reactotron, which is a free desktop app for inspecting and debugging
 // React Native apps. Learn more here: https://github.com/infinitered/reactotron

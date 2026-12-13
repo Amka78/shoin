@@ -145,3 +145,18 @@ export function toCalibreUpstreamUrl(
 
   return `${originalBase}${url.slice(proxyBase.length)}`
 }
+
+/**
+ * 永続化された画像 URL（readingHistories.cachedPath など）を現在のリクエストベースに
+ * 付け替える。Electrobun のプロキシポートは起動ごとのランダムなので、セッションを
+ * 跨いで保存された絶対 URL は死んだポートを指し画像が読めなくなる。
+ * URL の /book-file/ 以降（size/hash/ページパス・クエリ込み）はそのまま保ち、
+ * ベース部分だけを現在の requestBaseUrl に差し替える。
+ * /book-file/ を含まない URL（プロキシ対象外など）は null を返す。
+ */
+export function rebasePersistedBookFileUrl(url: string, requestBaseUrl: string): string | null {
+  const marker = "/book-file/"
+  const markerIndex = url.indexOf(marker)
+  if (markerIndex === -1 || !requestBaseUrl) return null
+  return `${requestBaseUrl}${url.slice(markerIndex)}`
+}

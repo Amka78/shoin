@@ -3,6 +3,7 @@ import {
   buildCalibreProxyBase,
   getCalibreProxyOrigin,
   getCalibreRequestBase,
+  rebasePersistedBookFileUrl,
   toCalibreRequestUrl,
   toCalibreUpstreamUrl,
 } from "./calibreProxy"
@@ -205,5 +206,48 @@ describe("toCalibreUpstreamUrl", () => {
     expect(toCalibreUpstreamUrl("/interface-data/init", proxyBase, originalBase)).toBe(
       "/interface-data/init",
     )
+  })
+})
+
+describe("rebasePersistedBookFileUrl", () => {
+  const requestBase =
+    "http://127.0.0.1:50000/__calibre/http%3A%2F%2F192.168.1.11%3A8081"
+
+  test("rebases a stale proxy port onto the current request base", () => {
+    expect(
+      rebasePersistedBookFileUrl(
+        "http://127.0.0.1:61846/__calibre/http%3A%2F%2F192.168.1.11%3A8081/book-file/8851/CBZ/7191856/17968349320/0%20-%2001.webp?library_id=config",
+        requestBase,
+      ),
+    ).toBe(
+      `${requestBase}/book-file/8851/CBZ/7191856/17968349320/0%20-%2001.webp?library_id=config`,
+    )
+  })
+
+  test("rebases a pre-proxy direct URL onto the proxy base", () => {
+    expect(
+      rebasePersistedBookFileUrl(
+        "http://192.168.1.11:8081/book-file/1/CBZ/100/101/page-1.jpg?library_id=config",
+        requestBase,
+      ),
+    ).toBe(`${requestBase}/book-file/1/CBZ/100/101/page-1.jpg?library_id=config`)
+  })
+
+  test("is idempotent for URLs already on the current base", () => {
+    const url = `${requestBase}/book-file/1/CBZ/100/101/page-1.jpg?library_id=config`
+    expect(rebasePersistedBookFileUrl(url, requestBase)).toBe(url)
+  })
+
+  test("returns null for URLs without a book-file path", () => {
+    expect(rebasePersistedBookFileUrl("file:///cache/page-1.jpg", requestBase)).toBeNull()
+    expect(
+      rebasePersistedBookFileUrl("http://192.168.1.11:8081/get/CBZ/1/config", requestBase),
+    ).toBeNull()
+  })
+
+  test("returns null when the request base is empty", () => {
+    expect(
+      rebasePersistedBookFileUrl("http://old:1/book-file/1/CBZ/100/101/p.jpg", ""),
+    ).toBeNull()
   })
 })
