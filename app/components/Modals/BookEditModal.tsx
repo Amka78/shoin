@@ -160,7 +160,7 @@ export function BookEditModalTemplate(props: BookEditModalTemplateProps) {
   })
 
   return (
-    <Root>
+    <Root width="94%" maxWidth={960} maxHeight="92%">
       <Header>
         <Heading isTruncated={true} tx={"modal.bookEditModal.title"} />
         <CloseButton
@@ -169,8 +169,8 @@ export function BookEditModalTemplate(props: BookEditModalTemplateProps) {
           }}
         />
       </Header>
-      <Body>
-        <HStack space={"sm"}>
+      <Body flex={1} minHeight={0}>
+        <HStack space={"md"} flex={1} minHeight={0} alignItems="flex-start">
           <FormImageUploader
             control={form.control}
             name={"cover"}
@@ -182,8 +182,9 @@ export function BookEditModalTemplate(props: BookEditModalTemplateProps) {
             fieldMetadataList={props.modal.params!.fieldMetadataList!}
             tagBrowser={props.modal.params!.tagBrowser}
             onUploadFormat={props.onUploadFormat}
-            height={320}
-            width={240}
+            fillHeight
+            flex={1}
+            minWidth={0}
           />
         </HStack>
       </Body>

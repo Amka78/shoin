@@ -28,10 +28,14 @@ export type BookEditFieldListProps = {
   /** フォーカス時にコンテナのnodeHandleを渡すコールバック */
   onTextInputFocus?: (getContainerHandle: () => number | null) => void
   scrollViewProps?: ComponentProps<typeof ScrollView>
+  /** true のとき Tabs と ScrollView をコンテナ高さいっぱいに広げ、一覧を内部スクロールにする */
+  fillHeight?: boolean
 } & ComponentProps<typeof Box>
 
 export function BookEditFieldList(props: BookEditFieldListProps) {
-  const { scrollViewProps, ...boxProps } = props
+  const { scrollViewProps, fillHeight, ...boxProps } = props
+  const fillProps = fillHeight ? { flex: 1, minHeight: 0 } : {}
+  const mergedScrollViewProps = fillHeight ? { flex: 1, ...scrollViewProps } : scrollViewProps
   const { standardFields, customFields } = useBookEditFields({
     fieldMetadataList: props.fieldMetadataList,
     tagBrowser: props.tagBrowser,
@@ -69,7 +73,7 @@ export function BookEditFieldList(props: BookEditFieldListProps) {
 
       return (
         <View key={`${entry.label}-seriesIndex`} ref={seriesContainerRef}>
-          <HStack space="sm" alignItems="flex-start" width="$full">
+          <HStack space="sm" alignItems="flex-end" width="$full">
             <VStack
               alignItems="flex-start"
               space={"sm"}
@@ -80,7 +84,7 @@ export function BookEditFieldList(props: BookEditFieldListProps) {
               <Text isTruncated={true} fontWeight="$bold">
                 {entry.metadata.name}
               </Text>
-              <Input>
+              <Input width="$full">
                 <FormInputField
                   control={props.control}
                   name={seriesName}
@@ -94,7 +98,6 @@ export function BookEditFieldList(props: BookEditFieldListProps) {
               </Input>
             </VStack>
             <VStack alignItems="flex-start" space={"sm"} marginBottom={"$2.5"} width={"$10"}>
-              <Box height="$6" />
               <Input width={"$10"}>
                 <FormInputField
                   control={props.control}
@@ -144,7 +147,7 @@ export function BookEditFieldList(props: BookEditFieldListProps) {
 
   return (
     <Box {...boxProps}>
-      <Tabs value="standard" testID="book-edit-tabs">
+      <Tabs value="standard" testID="book-edit-tabs" {...fillProps}>
         <TabsTabList testID="book-edit-tab-list">
           <TabsTab value="standard" testID="book-edit-tab-standard">
             <TabsTabTitle>{translate("bookEditScreen.standardFieldsTab")}</TabsTabTitle>
@@ -155,12 +158,12 @@ export function BookEditFieldList(props: BookEditFieldListProps) {
             </TabsTab>
           )}
         </TabsTabList>
-        <TabsTabPanels>
-          <TabsTabPanel value="standard">
-            <ScrollView {...scrollViewProps}>{fields}</ScrollView>
+        <TabsTabPanels {...fillProps}>
+          <TabsTabPanel value="standard" {...fillProps}>
+            <ScrollView {...mergedScrollViewProps}>{fields}</ScrollView>
           </TabsTabPanel>
-          <TabsTabPanel value="custom">
-            <ScrollView {...scrollViewProps}>
+          <TabsTabPanel value="custom" {...fillProps}>
+            <ScrollView {...mergedScrollViewProps}>
               {customFieldElements.length > 0 ? (
                 customFieldElements
               ) : (

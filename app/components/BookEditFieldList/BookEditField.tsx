@@ -66,7 +66,7 @@ function BookEditCommentsField({
 }) {
   const { field } = useController({ control, name })
   return (
-    <Textarea width="$full">
+    <Textarea width="$full" height={160}>
       <TextareaInput
         value={String(field.value ?? "")}
         onChangeText={field.onChange}
@@ -108,7 +108,7 @@ export function BookEditField(props: BookEditFieldProps) {
       case "int":
       case "float":
         field = (
-          <Input>
+          <Input width="$full">
             <FormInputField
               control={props.control}
               name={label}
