@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react"
+import { act, render } from "@testing-library/react"
 import React from "react"
 import type { ReactNode } from "react"
 import { describe as baseDescribe, test as baseTest, beforeAll, expect, vi } from "vitest"
@@ -188,5 +188,82 @@ describe("BookPage", () => {
 
     const lastSource = capturedSources[capturedSources.length - 1] as { uri?: string }
     expect(lastSource?.uri).toBe("http://example.com/page2.jpg")
+  })
+
+  test("retries the image after a load error with backoff and stops after the cap", async () => {
+    let fireError: (() => void) | null = null
+    let mountedCount = 0
+
+    const retryComponentsMock = {
+      ...componentsMock,
+      Image: (props: { source: unknown; onError?: (...args: unknown[]) => void }) => {
+        mountedCount += 1
+        fireError = () => {
+          props.onError?.({})
+        }
+        const uri =
+          typeof props.source === "object" && props.source !== null && "uri" in props.source
+            ? (props.source as { uri?: string }).uri
+            : String(props.source)
+        return <img src={uri} alt="page" />
+      },
+    }
+
+    vi.doMock("@/components", () => retryComponentsMock)
+    vi.doMock(
+      "/home/amka78/private/open-bookshelf/app/components/index.ts",
+      () => retryComponentsMock,
+    )
+    vi.resetModules()
+    vi.useFakeTimers()
+    const { BookPage: BookPageWithRetry } = await import("./BookPage")
+
+    render(
+      <BookPageWithRetry
+        source={{ uri: "http://example.com/page.jpg" }}
+        availableWidth={375}
+        availableHeight={812}
+      />,
+    )
+
+    expect(mountedCount).toBe(1)
+
+    // 1 回目の失敗 → 1 秒後に再マウント（再フェッチ）
+    act(() => {
+      fireError?.()
+    })
+    act(() => {
+      vi.advanceTimersByTime(1000)
+    })
+    expect(mountedCount).toBe(2)
+
+    // 2 回目の失敗 → 2 秒後
+    act(() => {
+      fireError?.()
+    })
+    act(() => {
+      vi.advanceTimersByTime(2000)
+    })
+    expect(mountedCount).toBe(3)
+
+    // 3 回目の失敗 → 4 秒後
+    act(() => {
+      fireError?.()
+    })
+    act(() => {
+      vi.advanceTimersByTime(4000)
+    })
+    expect(mountedCount).toBe(4)
+
+    // 上限（3 回）到達後はリトライしない
+    act(() => {
+      fireError?.()
+    })
+    act(() => {
+      vi.advanceTimersByTime(60000)
+    })
+    expect(mountedCount).toBe(4)
+
+    vi.useRealTimers()
   })
 })
