@@ -253,6 +253,42 @@ describe("CalibreRootStore test", () => {
     expect(model.selectedLibrary.books.has("1")).toBe(false)
   })
 
+  test("searchLibrary reuses unchanged book nodes and replaces changed ones", async () => {
+    vi.spyOn(api, "initializeCalibre").mockResolvedValue({
+      kind: "ok" as const,
+      data: initializeData,
+    } as Awaited<ReturnType<typeof api.initializeCalibre>>)
+
+    const model = CalibreRootStore.create({})
+    await model.initialize()
+    model.setLibrary("test1")
+
+    vi.spyOn(api, "getLibrary").mockResolvedValue(
+      buildBookInfoResponse("") as Awaited<ReturnType<typeof api.getLibrary>>,
+    )
+    await model.searchLibrary()
+    const firstNode = model.selectedLibrary.books.get("1")
+    expect(firstNode).toBeDefined()
+    firstNode!.setProp("spineLength", 42)
+
+    // 同一内容の再検索ではノードを再利用し、実行時状態（spineLength）も保持する
+    await model.searchLibrary()
+    const reusedNode = model.selectedLibrary.books.get("1")
+    expect(reusedNode).toBe(firstNode)
+    expect(reusedNode!.spineLength).toBe(42)
+
+    // メタデータが変わったらノードを置き換え、変更が反映される
+    const changed = buildBookInfoResponse("")
+    changed.data.metadata[1].title = "Updated Book"
+    vi.spyOn(api, "getLibrary").mockResolvedValue(
+      changed as Awaited<ReturnType<typeof api.getLibrary>>,
+    )
+    await model.searchLibrary()
+    const nextNode = model.selectedLibrary.books.get("1")
+    expect(nextNode).not.toBe(firstNode)
+    expect(nextNode!.metaData!.title).toBe("Updated Book")
+  })
+
   test("searchLibrary handles a zero-result response and keeps the virtual library", async () => {
     vi.spyOn(api, "initializeCalibre").mockResolvedValue({
       kind: "ok" as const,

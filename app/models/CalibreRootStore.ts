@@ -29,7 +29,7 @@ import {
   IsMultipleModel,
   type LibraryMap,
   LibraryMapModel,
-  MetadataModel,
+  type MetadataSnapshotIn,
   NodeModel,
   type ReadingHistory,
   ReadingHistoryModel,
@@ -432,6 +432,25 @@ export type CalibreRoot = Instance<typeof CalibreRootStore>
 export type CalibreRootSnapshotOut = SnapshotOut<typeof CalibreRootStore>
 export type CalibreRootSnapshotIn = SnapshotIn<typeof CalibreRootStore>
 
+/** JSON 安全なスナップショット同士の深い比較（キー順は無視）。書籍ノード再利用の判定に使う。 */
+function isSameSnapshot(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false
+    return a.every((value, index) => isSameSnapshot(value, b[index]))
+  }
+  if (a === null || b === null || typeof a !== "object" || typeof b !== "object") {
+    return false
+  }
+  const aRecord = a as Record<string, unknown>
+  const bRecord = b as Record<string, unknown>
+  const aKeys = Object.keys(aRecord)
+  return (
+    aKeys.length === Object.keys(bRecord).length &&
+    aKeys.every((key) => isSameSnapshot(aRecord[key], bRecord[key]))
+  )
+}
+
 function convertSearchResult(data: ApiBookInfoCore, selectedLibrary: LibraryMap, isAppend = false) {
   const previousSearchSetting = selectedLibrary.searchSetting
   const previousQuery = previousSearchSetting?.query ?? ""
@@ -486,24 +505,31 @@ function convertSearchResult(data: ApiBookInfoCore, selectedLibrary: LibraryMap,
   data.search_result.book_ids.forEach((bookId: number) => {
     const metadata = (data.metadata as unknown as Record<string, MetadataType>)[bookId]
 
-    const metaDataModel = MetadataModel.create({
-      authors: metadata.authors,
-      authorSort: metadata.author_sort,
-      formats: metadata.formats,
-      lastModified: metadata.last_modified,
+    // MetadataModel.create を経由せずスナップショットを直接組む（create → getSnapshot の二重生成を避ける）。
+    // maybeNull・array・map の各フィールドはモデル既定値（null / [] / {}）に揃えて、
+    // 既存ノードの getSnapshot とキー・値の両方で比較できるようにする。
+    const metaDataSnapshot: MetadataSnapshotIn = {
+      sharpFixed: ((metadata as Record<string, unknown>)["#fixed"] as boolean | null) ?? null,
+      authorSort: metadata.author_sort ?? null,
+      authors: metadata.authors ?? [],
+      formats: metadata.formats ?? [],
+      lastModified: metadata.last_modified ?? null,
       series: metadata.series ?? null,
-      seriesIndex: metadata.series_index,
-      sharpFixed: (metadata as Record<string, unknown>)["#fixed"] as boolean | null,
-      size: metadata.size,
-      sort: metadata.sort,
-      tags: metadata.tags,
-      timestamp: metadata.timestamp,
-      title: metadata.title,
-      uuid: metadata.uuid,
-      rating: metadata.rating,
-      languages: metadata.languages,
-      langNames: metadata.lang_names,
-      formatSizes: metadata.format_sizes,
+      seriesIndex: metadata.series_index ?? null,
+      size: metadata.size ?? null,
+      sort: metadata.sort ?? null,
+      tags: metadata.tags ?? [],
+      timestamp: metadata.timestamp ?? null,
+      title: metadata.title ?? null,
+      uuid: metadata.uuid ?? null,
+      selectedFormat: null,
+      rating: metadata.rating ?? null,
+      languages: metadata.languages ?? [],
+      langNames: metadata.lang_names ?? {},
+      formatSizes: metadata.format_sizes ?? {},
+      // types.maybe の cover は getSnapshot にキーが現れる（値 undefined）。
+      // キー数を既存スナップショットと揃えるため明示する。
+      cover: undefined,
       publisher: metadata.publisher ?? null,
       pubdate: metadata.pubdate ?? null,
       comments: metadata.comments ?? null,
@@ -513,19 +539,24 @@ function convertSearchResult(data: ApiBookInfoCore, selectedLibrary: LibraryMap,
           .filter((key) => key.startsWith("#") && key !== "#fixed")
           .map((key) => [lowerCaseToCamelCase(key), metadata[key]]),
       ),
-    })
+    }
 
     const bookKey = bookId.toString()
+    const existing = selectedLibrary.books.get(bookKey)
+    // 内容が変わっていないノードは再利用する。強制再生成は MobX の変更通知を発火させるため
+    // であり、同一内容なら通知不要。変換コストを省き、annotations 等の実行時状態も保持する。
+    if (existing?.metaData && isSameSnapshot(getSnapshot(existing.metaData), metaDataSnapshot)) {
+      return
+    }
     // MST の map.set() は identifier が既存エントリと一致するとリコンサイル（同一ノードを返す）し、
     // MobX の reportChanged() が発火しない。detach → delete → set で新規ノード作成を強制する。
-    if (selectedLibrary.books.has(bookKey)) {
-      const existing = selectedLibrary.books.get(bookKey)
-      if (existing) detach(existing)
+    if (existing) {
+      detach(existing)
       selectedLibrary.books.delete(bookKey)
     }
     selectedLibrary.books.set(bookKey, {
       id: bookId,
-      metaData: getSnapshot(metaDataModel),
+      metaData: metaDataSnapshot,
     })
   })
 

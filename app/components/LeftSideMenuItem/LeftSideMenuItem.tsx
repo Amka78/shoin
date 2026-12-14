@@ -1,6 +1,7 @@
 import { Box, HStack, MaterialCommunityIcon, Text } from "@/components"
 import { usePalette } from "@/theme"
 import { logger } from "@/utils/logger"
+import { Spinner } from "@gluestack-ui/themed"
 import { Children, useState } from "react"
 import type { ReactNode } from "react"
 import { Pressable } from "react-native"
@@ -14,6 +15,8 @@ export type LeftSideMenuItemProps = {
   onLastNodePress?: () => void
   onLastNodeLongPress?: () => void
   selected?: boolean
+  /** 選択中の項目の検索実行中。アイコンをスピナーに差し替えて押下地点で進行を示す。 */
+  busy?: boolean
   operator?: "AND" | "OR"
   onOperatorToggle?: () => void
   calibreOperator?: string
@@ -63,7 +66,13 @@ export function LeftSideMenuItem({ mode = "category", ...restProps }: LeftSideMe
           marginTop={"$0.5"}
           paddingLeft={paddingLeft}
         >
-          <MaterialCommunityIcon name={icon} iconSize={"sm"} />
+          {props.busy ? (
+            <Box width={24} height={24} alignItems="center" justifyContent="center">
+              <Spinner size="small" color={palette.accent} />
+            </Box>
+          ) : (
+            <MaterialCommunityIcon name={icon} iconSize={"sm"} />
+          )}
           {props.onCalibreOperatorToggle && (
             <Pressable
               onPress={props.onCalibreOperatorToggle}

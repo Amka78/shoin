@@ -16,6 +16,8 @@ import {
 export type LeftSideMenuContentProps = {
   tagBrowser: Category[]
   selectedNames?: string[]
+  /** 検索実行中。選択中の項目にスピナーを表示して押下への即時フィードバックにする。 */
+  busy?: boolean
   itemOperators?: Record<string, QueryOperator>
   itemCalibreOperators?: Record<string, CalibreFieldOperator>
   onNodePress: (nodeName: string) => Promise<void>
@@ -26,6 +28,27 @@ export type LeftSideMenuContentProps = {
     value: string,
     op: CalibreFieldOperator,
   ) => void
+}
+
+/**
+ * 選択判定用の前計算。項目ごとに normalizeTagQuery を繰り返すと
+ * 項目数×選択数の正規化（decode・引用符除去・lowercase）が走るため、
+ * 選択クエリは描画のたびに1回だけ正規化して Set で参照する。
+ */
+type SelectionState = {
+  querySet: Set<string>
+  lastQuery: string | null
+}
+
+function buildSelectionState(selectedNames: string[] | undefined): SelectionState {
+  const querySet = new Set<string>()
+  let lastQuery: string | null = null
+  for (const name of selectedNames ?? []) {
+    const normalized = normalizeTagQuery(name)
+    if (normalized) querySet.add(normalized)
+    lastQuery = normalized
+  }
+  return { querySet, lastQuery }
 }
 
 type MenuNode = {
@@ -51,19 +74,6 @@ const ONE_LEVEL_CATEGORY_KEYS = new Set([
   "rating",
   "ratings",
 ])
-
-function isTagQuerySelected(
-  selectedQueries: string[] | undefined,
-  categoryKey: string,
-  value: string,
-): boolean {
-  if (!selectedQueries || selectedQueries.length === 0) return false
-
-  const normalizedTargetQuery = normalizeTagQuery(buildTagQuery(categoryKey, value))
-  if (!normalizedTargetQuery) return false
-
-  return selectedQueries.some((q) => normalizeTagQuery(q) === normalizedTargetQuery)
-}
 
 function getInitialCharacter(name: string): string {
   const trimmedName = name.trim()
@@ -147,7 +157,8 @@ const NodeItem = ({
   categoryKey,
   onPress,
   onLongPress,
-  selectedNames,
+  selection,
+  busy,
   itemOperators,
   itemCalibreOperators,
   onItemOperatorChange,
@@ -158,7 +169,8 @@ const NodeItem = ({
   categoryKey: string
   onPress: (query: string) => Promise<void>
   onLongPress?: (query: string) => void
-  selectedNames?: string[]
+  selection: SelectionState
+  busy?: boolean
   itemOperators?: Record<string, QueryOperator>
   itemCalibreOperators?: Record<string, CalibreFieldOperator>
   onItemOperatorChange?: (itemKey: string, op: QueryOperator) => void
@@ -171,10 +183,9 @@ const NodeItem = ({
   const itemKey = buildItemKey(categoryKey, node.name)
   const calibreOp: CalibreFieldOperator = itemCalibreOperators?.[itemKey] ?? "="
   const query = buildTagQuery(categoryKey, node.name, calibreOp)
-  const isSelected = isTagQuerySelected(selectedNames, categoryKey, node.name)
-  const isLastSelected =
-    (selectedNames?.length ?? 0) <= 1 ||
-    normalizeTagQuery(selectedNames?.[selectedNames.length - 1]) === normalizeTagQuery(query)
+  const normalizedQuery = normalizeTagQuery(query)
+  const isSelected = normalizedQuery !== null && selection.querySet.has(normalizedQuery)
+  const isLastSelected = selection.querySet.size <= 1 || selection.lastQuery === normalizedQuery
   const operator: QueryOperator = itemOperators?.[itemKey] ?? "AND"
 
   const handlePress = async () => {
@@ -202,6 +213,7 @@ const NodeItem = ({
       onLastNodePress={handlePress}
       onLastNodeLongPress={handleLongPress}
       selected={isSelected}
+      busy={busy && isSelected}
       operator={operator}
       onOperatorToggle={isSelected && !isLastSelected ? handleOperatorToggle : undefined}
       calibreOperator={calibreOp}
@@ -216,7 +228,8 @@ const NodeList = ({
   categoryKey,
   onPress,
   onLongPress,
-  selectedNames,
+  selection,
+  busy,
   itemOperators,
   itemCalibreOperators,
   onItemOperatorChange,
@@ -227,7 +240,8 @@ const NodeList = ({
   categoryKey: string
   onPress: (query: string) => Promise<void>
   onLongPress?: (query: string) => void
-  selectedNames?: string[]
+  selection: SelectionState
+  busy?: boolean
   itemOperators?: Record<string, QueryOperator>
   itemCalibreOperators?: Record<string, CalibreFieldOperator>
   onItemOperatorChange?: (itemKey: string, op: QueryOperator) => void
@@ -250,7 +264,8 @@ const NodeList = ({
           categoryKey={categoryKey}
           onPress={onPress}
           onLongPress={onLongPress}
-          selectedNames={selectedNames}
+          selection={selection}
+          busy={busy}
           itemOperators={itemOperators}
           itemCalibreOperators={itemCalibreOperators}
           onItemOperatorChange={onItemOperatorChange}
@@ -266,7 +281,8 @@ const SubCategoryItem = ({
   categoryKey,
   onPress,
   onLongPress,
-  selectedNames,
+  selection,
+  busy,
   itemOperators,
   itemCalibreOperators,
   onItemOperatorChange,
@@ -276,7 +292,8 @@ const SubCategoryItem = ({
   categoryKey: string
   onPress: (query: string) => Promise<void>
   onLongPress?: (query: string) => void
-  selectedNames?: string[]
+  selection: SelectionState
+  busy?: boolean
   itemOperators?: Record<string, QueryOperator>
   itemCalibreOperators?: Record<string, CalibreFieldOperator>
   onItemOperatorChange?: (itemKey: string, op: QueryOperator) => void
@@ -289,12 +306,11 @@ const SubCategoryItem = ({
   const itemKey = buildItemKey(categoryKey, subCategory.name)
   const calibreOp: CalibreFieldOperator = itemCalibreOperators?.[itemKey] ?? "="
   const query = buildTagQuery(categoryKey, subCategory.name, calibreOp)
-  const isSelected = isTagQuerySelected(selectedNames, categoryKey, subCategory.name)
+  const normalizedQuery = normalizeTagQuery(query)
+  const isSelected = normalizedQuery !== null && selection.querySet.has(normalizedQuery)
   const operator: QueryOperator = itemOperators?.[itemKey] ?? "AND"
 
-  const isLastSelected =
-    (selectedNames?.length ?? 0) <= 1 ||
-    normalizeTagQuery(selectedNames?.[selectedNames.length - 1]) === normalizeTagQuery(query)
+  const isLastSelected = selection.querySet.size <= 1 || selection.lastQuery === normalizedQuery
 
   const handlePress = async () => {
     await onPress(query)
@@ -321,6 +337,7 @@ const SubCategoryItem = ({
       onLastNodePress={handlePress}
       onLastNodeLongPress={handleLongPress}
       selected={isSelected}
+      busy={busy && isSelected}
       operator={operator}
       onOperatorToggle={isSelected && !isLastSelected ? handleOperatorToggle : undefined}
       calibreOperator={calibreOp}
@@ -333,7 +350,8 @@ const SubCategoryItem = ({
           categoryKey={categoryKey}
           onPress={onPress}
           onLongPress={onLongPress}
-          selectedNames={selectedNames}
+          selection={selection}
+          busy={busy}
           itemOperators={itemOperators}
           itemCalibreOperators={itemCalibreOperators}
           onItemOperatorChange={onItemOperatorChange}
@@ -349,7 +367,8 @@ const SubCategoryList = ({
   categoryKey,
   onPress,
   onLongPress,
-  selectedNames,
+  selection,
+  busy,
   itemOperators,
   itemCalibreOperators,
   onItemOperatorChange,
@@ -359,7 +378,8 @@ const SubCategoryList = ({
   categoryKey: string
   onPress: (query: string) => Promise<void>
   onLongPress?: (query: string) => void
-  selectedNames?: string[]
+  selection: SelectionState
+  busy?: boolean
   itemOperators?: Record<string, QueryOperator>
   itemCalibreOperators?: Record<string, CalibreFieldOperator>
   onItemOperatorChange?: (itemKey: string, op: QueryOperator) => void
@@ -381,7 +401,8 @@ const SubCategoryList = ({
           categoryKey={categoryKey}
           onPress={onPress}
           onLongPress={onLongPress}
-          selectedNames={selectedNames}
+          selection={selection}
+          busy={busy}
           itemOperators={itemOperators}
           itemCalibreOperators={itemCalibreOperators}
           onItemOperatorChange={onItemOperatorChange}
@@ -396,7 +417,8 @@ const CategoryItem = ({
   category,
   onPress,
   onLongPress,
-  selectedNames,
+  selection,
+  busy,
   itemOperators,
   itemCalibreOperators,
   onItemOperatorChange,
@@ -405,7 +427,8 @@ const CategoryItem = ({
   category: Category
   onPress: (query: string) => Promise<void>
   onLongPress?: (query: string) => void
-  selectedNames?: string[]
+  selection: SelectionState
+  busy?: boolean
   itemOperators?: Record<string, QueryOperator>
   itemCalibreOperators?: Record<string, CalibreFieldOperator>
   onItemOperatorChange?: (itemKey: string, op: QueryOperator) => void
@@ -439,7 +462,8 @@ const CategoryItem = ({
           categoryKey={category.category}
           onPress={onPress}
           onLongPress={onLongPress}
-          selectedNames={selectedNames}
+          selection={selection}
+          busy={busy}
           itemOperators={itemOperators}
           itemCalibreOperators={itemCalibreOperators}
           onItemOperatorChange={onItemOperatorChange}
@@ -451,7 +475,8 @@ const CategoryItem = ({
           categoryKey={category.category}
           onPress={onPress}
           onLongPress={onLongPress}
-          selectedNames={selectedNames}
+          selection={selection}
+          busy={busy}
           itemOperators={itemOperators}
           itemCalibreOperators={itemCalibreOperators}
           onItemOperatorChange={onItemOperatorChange}
@@ -471,6 +496,8 @@ export const LeftSideMenuContent = observer((props: LeftSideMenuContentProps) =>
     return null
   }
 
+  const selection = buildSelectionState(props.selectedNames)
+
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: 16 }}>
       {props.tagBrowser.map((category) => (
@@ -479,7 +506,8 @@ export const LeftSideMenuContent = observer((props: LeftSideMenuContentProps) =>
           category={category}
           onPress={props.onNodePress}
           onLongPress={props.onNodeLongPress}
-          selectedNames={props.selectedNames}
+          selection={selection}
+          busy={props.busy}
           itemOperators={props.itemOperators}
           itemCalibreOperators={props.itemCalibreOperators}
           onItemOperatorChange={props.onItemOperatorChange}

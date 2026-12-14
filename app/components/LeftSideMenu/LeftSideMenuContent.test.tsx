@@ -16,13 +16,17 @@ const componentsMock = {
     children,
     onLastNodePress,
     onLastNodeLongPress,
+    selected,
+    busy,
   }: {
     name?: string
     children?: ReactNode
     onLastNodePress?: () => unknown
     onLastNodeLongPress?: () => unknown
+    selected?: boolean
+    busy?: boolean
   }) => {
-    recordedItems.set(name ?? "", { onLastNodePress, onLastNodeLongPress })
+    recordedItems.set(name ?? "", { onLastNodePress, onLastNodeLongPress, selected, busy })
     return (
       <div data-testid={`menu-item-${name ?? ""}`}>
         {name}
@@ -45,6 +49,8 @@ const test = localizeTestRegistrar(baseTest)
 type RecordedItem = {
   onLastNodePress?: () => unknown
   onLastNodeLongPress?: () => unknown
+  selected?: boolean
+  busy?: boolean
 }
 
 const recordedItems = new Map<string, RecordedItem>()
@@ -143,5 +149,37 @@ describe("LeftSideMenuContent", () => {
     groupT!.onLastNodeLongPress?.()
 
     expect(onNodeLongPress).toHaveBeenCalledWith("authors:=T")
+  })
+
+  test("busy は選択中の項目にだけ伝わり、未選択項目には伝わらない", () => {
+    render(
+      <LeftSideMenuContent
+        tagBrowser={mockTagBrowser}
+        onNodePress={vi.fn()}
+        selectedNames={["authors:=Tolkien"]}
+        busy
+      />,
+    )
+
+    const tolkien = recordedItems.get("Tolkien")
+    expect(tolkien!.selected).toBe(true)
+    expect(tolkien!.busy).toBe(true)
+
+    const harry = recordedItems.get("Harry Potter")
+    expect(harry!.selected).toBe(false)
+    expect(harry!.busy).toBe(false)
+  })
+
+  test("selection matches regardless of quotes and case", () => {
+    render(
+      <LeftSideMenuContent
+        tagBrowser={mockTagBrowser}
+        onNodePress={vi.fn()}
+        selectedNames={['authors:="Tolkien"']}
+      />,
+    )
+
+    expect(recordedItems.get("Tolkien")!.selected).toBe(true)
+    expect(recordedItems.get("Harry Potter")!.selected).toBe(false)
   })
 })

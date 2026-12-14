@@ -1,4 +1,4 @@
-import { Box, FlatList, type FlatListProps, ScrollView } from "@/components"
+import { Box, FlatList, type FlatListProps, PreparingOverlay, ScrollView } from "@/components"
 import type { Book } from "@/models/calibre"
 import { Fragment, useEffect, useRef } from "react"
 import {
@@ -97,28 +97,33 @@ export function LibraryBookList({
       ) : null
 
     return (
-      <ScrollView
-        onScroll={(event) => {
-          const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent
-          const distanceFromBottom =
-            contentSize.height - (contentOffset.y + layoutMeasurement.height)
-          // FlatList のデフォルト onEndReachedThreshold (0.5) と同等: 画面高の半分以内で追加読み込み
-          if (distanceFromBottom <= layoutMeasurement.height * 0.5) {
-            if (!isFocused) return
-            onEndReached()
-          }
-        }}
-        scrollEventThrottle={16}
-      >
-        {header}
-        <ScrollView horizontal showsHorizontalScrollIndicator={true}>
-          <Box width={Math.max(window.width, horizontalContentWidth)}>
-            {bookList.map((item, index) => (
-              <Fragment key={item.id}>{renderItem?.({ item, index, target: "Cell" })}</Fragment>
-            ))}
-          </Box>
+      <Box flex={1}>
+        <ScrollView
+          scrollEnabled={!preparing}
+          onScroll={(event) => {
+            if (preparing) return
+            const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent
+            const distanceFromBottom =
+              contentSize.height - (contentOffset.y + layoutMeasurement.height)
+            // FlatList のデフォルト onEndReachedThreshold (0.5) と同等: 画面高の半分以内で追加読み込み
+            if (distanceFromBottom <= layoutMeasurement.height * 0.5) {
+              if (!isFocused) return
+              onEndReached()
+            }
+          }}
+          scrollEventThrottle={16}
+        >
+          {header}
+          <ScrollView horizontal showsHorizontalScrollIndicator={true}>
+            <Box width={Math.max(window.width, horizontalContentWidth)}>
+              {bookList.map((item, index) => (
+                <Fragment key={item.id}>{renderItem?.({ item, index, target: "Cell" })}</Fragment>
+              ))}
+            </Box>
+          </ScrollView>
         </ScrollView>
-      </ScrollView>
+        {preparing && <PreparingOverlay />}
+      </Box>
     )
   }
 

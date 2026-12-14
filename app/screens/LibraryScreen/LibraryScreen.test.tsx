@@ -134,6 +134,7 @@ const componentsMock = {
   LeftSideMenuScreen: () => null,
   LibraryActions: () => <div data-testid="library-actions" />,
   MaterialCommunityIcon: () => <span data-testid="mock-icon" />,
+  PreparingOverlay: () => null,
   ScrollView: (props: Record<string, unknown>) => {
     scrollViewProps.push(props)
     return <div>{props.children as ReactNode}</div>

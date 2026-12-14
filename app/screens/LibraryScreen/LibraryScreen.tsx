@@ -987,6 +987,7 @@ export const LibraryScreen: FC = observer(() => {
           }
         }}
         tagBrowser={selectedLibrary?.tagBrowser ?? []}
+        busy={libraryHook.searching}
         itemOperators={itemOperators}
         itemCalibreOperators={itemCalibreOperators}
         selectedNames={getLeftSideMenuSelectedNames(libraryHook.headerSearchText)}
