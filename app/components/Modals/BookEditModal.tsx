@@ -23,6 +23,9 @@ type BookEditModalTemplateProps = ModalComponentProp<ModalStackParams, object, "
     success: boolean
     format?: string
   }>
+  /** 未保存のアップロード予定があるか。同一拡張子の差し替えは formats の値が変わらず
+   * dirty にならないため、dirty とは別に OK の可否へ反映する。 */
+  hasPendingUploads?: boolean
 }
 
 export const BookEditModal = observer((props: BookEditModalProps) => {
@@ -49,6 +52,7 @@ export const BookEditModal = observer((props: BookEditModalProps) => {
   }
 
   const pendingAddedFormats = useRef<AddedFormatEntry[]>([])
+  const [hasPendingUploads, setHasPendingUploads] = useState(false)
 
   const onUploadFormat = async ({ targetFormat }: { targetFormat?: string }) => {
     const result = await DocumentPicker.getDocumentAsync({
@@ -87,6 +91,7 @@ export const BookEditModal = observer((props: BookEditModalProps) => {
         size: pickedAsset.size ?? 0,
         type: pickedAsset.mimeType ?? "application/octet-stream",
       })
+      setHasPendingUploads(true)
 
       return { success: true, format: pickedFormat }
     } catch {
@@ -101,6 +106,7 @@ export const BookEditModal = observer((props: BookEditModalProps) => {
   return (
     <BookEditModalTemplate
       onUploadFormat={onUploadFormat}
+      hasPendingUploads={hasPendingUploads}
       modal={{
         ...props.modal,
         params: {
@@ -215,7 +221,10 @@ export function BookEditModalTemplate(props: BookEditModalTemplateProps) {
             }
           })}
           tx={"common.ok"}
-          disabled={saving || Object.keys(form.formState.dirtyFields).length <= 0}
+          disabled={
+            saving ||
+            (Object.keys(form.formState.dirtyFields).length <= 0 && !props.hasPendingUploads)
+          }
           variant="solid"
         />
         <Button
