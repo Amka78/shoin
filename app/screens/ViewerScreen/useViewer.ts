@@ -452,6 +452,9 @@ export function useViewer() {
       return
     }
 
+    // TEMP DIAGNOSTIC: リサイズでページが切り替わる原因の特定用。確認後に削除予定。
+    logger.debug("[viewer-page] change", { page, previous: history.currentPage })
+
     // Always update local currentPage
     history.setCurrentPage(page)
 

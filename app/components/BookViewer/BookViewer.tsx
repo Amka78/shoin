@@ -270,6 +270,11 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
   const renderPage = useCallback(
     (renderProps: RenderPageProps) => {
       const handlePagePress = () => {
+        // TEMP DIAGNOSTIC: リサイズでページが切り替わる原因の特定用。確認後に削除予定。
+        logger.debug("[webp-diag] page-press", {
+          index: renderProps.scrollIndex,
+          direction: renderProps.direction,
+        })
         const targetIndex =
           renderProps.direction === "previous"
             ? goToPreviousPage(renderProps.scrollIndex, 1)
@@ -479,6 +484,23 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
     latestHorizontalIndexRef.current = scrollIndex
   }, [scrollIndex])
 
+  // TEMP DIAGNOSTIC: リサイズでページが切り替わる原因の特定用。確認後に削除予定。
+  useEffect(() => {
+    logger.debug("[webp-diag] viewport", {
+      width: listViewportWidth,
+      height: dimension.height,
+      readingStyle: viewerHook.readingStyle,
+      pageDirection: viewerHook.pageDirection,
+      index: scrollIndex,
+    })
+  }, [
+    dimension.height,
+    listViewportWidth,
+    scrollIndex,
+    viewerHook.pageDirection,
+    viewerHook.readingStyle,
+  ])
+
   useEffect(() => {
     return () => {
       clearSinglePageLongPressTimer()
@@ -493,6 +515,11 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
     let secondFrame: number | undefined
     const firstFrame = runOnNextFrame(() => {
       secondFrame = runOnNextFrame(() => {
+        // TEMP DIAGNOSTIC: リサイズでページが切り替わる原因の特定用。確認後に削除予定。
+        logger.debug("[webp-diag] restore-scroll", {
+          index: latestHorizontalIndexRef.current,
+          layoutKey: currentHorizontalLayoutKey,
+        })
         flashListRef.current?.scrollToIndex({
           index: latestHorizontalIndexRef.current,
           animated: false,
