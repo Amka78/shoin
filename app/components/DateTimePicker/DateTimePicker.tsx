@@ -15,8 +15,8 @@ export function DateTimePicker(props: DateTimePickerProps) {
   logger.debug("DateTimePicker props", { value: props.value, dateFormat: props.dateFormat })
   return (
     <>
-      <HStack>
-        <Text flex={1}>
+      <HStack width="$full" alignItems="center">
+        <Text flex={1} isTruncated={true}>
           {props.value ? formatDate(parseISO(props.value), props.dateFormat) : undefined}
         </Text>
         <IconButton

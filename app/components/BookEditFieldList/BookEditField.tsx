@@ -123,11 +123,14 @@ export function BookEditField(props: BookEditFieldProps) {
         break
       case "datetime":
         field = (
-          <FormDateTimePicker
-            control={props.control}
-            name={label}
-            dateFormat={props.fieldMetadata.display!.dateFormat}
-          />
+          // 数値/テキストと同じ Input 枠で統一する（raw input / ネイティブ Picker の表示が裸だと他フィールドと揃わない）
+          <Input width="$full">
+            <FormDateTimePicker
+              control={props.control}
+              name={label}
+              dateFormat={props.fieldMetadata.display!.dateFormat}
+            />
+          </Input>
         )
         break
       case "text":
