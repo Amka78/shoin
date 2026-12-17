@@ -218,7 +218,12 @@ export const LibraryScreen: FC = observer(() => {
     >
   >(new Map())
 
-  const bookList = selectedLibrary?.books ? Array.from(selectedLibrary.books.values()) : []
+  // 表示順は books マップの挿入順ではなく bookIds（サーバーの book_ids 順 = ソート順）に従う
+  const bookList = selectedLibrary?.books
+    ? selectedLibrary.bookIds
+        .map((bookId) => selectedLibrary.books.get(bookId.toString()))
+        .filter((book): book is Book => book !== undefined)
+    : []
   const tableFieldLabels = useMemo(
     () =>
       selectedLibrary

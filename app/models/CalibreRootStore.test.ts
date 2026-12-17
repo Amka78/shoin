@@ -289,6 +289,61 @@ describe("CalibreRootStore test", () => {
     expect(nextNode!.metaData!.title).toBe("Updated Book")
   })
 
+  test("searchLibrary はソート変更で book_ids の新しい並び順を反映する", async () => {
+    vi.spyOn(api, "initializeCalibre").mockResolvedValue({
+      kind: "ok" as const,
+      data: initializeData,
+    } as Awaited<ReturnType<typeof api.initializeCalibre>>)
+
+    const model = CalibreRootStore.create({})
+    await model.initialize()
+    model.setLibrary("test1")
+
+    const bookTwoMetadata = {
+      authors: ["Test Author"],
+      author_sort: "Author, Test",
+      formats: ["EPUB"],
+      last_modified: "2024-01-01T00:00:00+00:00",
+      series: null,
+      series_index: null,
+      "#fixed": null,
+      size: 1000,
+      sort: "test book",
+      tags: [],
+      timestamp: "2024-01-01T00:00:00+00:00",
+      title: "B Title",
+      uuid: "test-uuid-002",
+      rating: 0,
+      languages: [],
+      lang_names: {},
+      format_sizes: {},
+      publisher: null,
+      pubdate: null,
+      comments: null,
+      identifiers: {},
+    }
+
+    const makeResponse = (bookIds: number[]) => {
+      const resp = buildBookInfoResponse("")
+      resp.data.search_result.book_ids = bookIds
+      resp.data.search_result.total_num = bookIds.length
+      resp.data.search_result.num = bookIds.length
+      const metadata = resp.data.metadata as unknown as Record<number, typeof bookTwoMetadata>
+      metadata[1] = { ...metadata[1], title: "A Title" }
+      metadata[2] = bookTwoMetadata
+      return resp as Awaited<ReturnType<typeof api.getLibrary>>
+    }
+
+    vi.spyOn(api, "getLibrary").mockResolvedValue(makeResponse([1, 2]))
+    await model.searchLibrary()
+    expect(model.selectedLibrary.bookIds).toEqual([1, 2])
+
+    // ソート変更（timestamp desc → title asc）でメタデータは変わらず book_ids の順のみ入れ替わる
+    vi.spyOn(api, "getLibrary").mockResolvedValue(makeResponse([2, 1]))
+    await model.searchLibrary()
+    expect(model.selectedLibrary.bookIds).toEqual([2, 1])
+  })
+
   test("searchLibrary handles a zero-result response and keeps the virtual library", async () => {
     vi.spyOn(api, "initializeCalibre").mockResolvedValue({
       kind: "ok" as const,

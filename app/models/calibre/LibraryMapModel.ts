@@ -28,6 +28,9 @@ export const LibraryMapModel = types
   .props({
     id: types.identifier,
     books: types.map(BookModel),
+    // ライブラリ画面の表示順。サーバーの book_ids 順（= 検索・ソート順）で管理し、
+    // books マップの挿入順には依存しない（未変更ノードの再利用で挿入順が追従しないため）。
+    bookIds: types.array(types.number),
     searchSetting: types.maybeNull(SearchSettingModel),
     sortField: types.array(SortFieldModel),
     tagBrowser: types.array(CategoryModel),
@@ -65,6 +68,10 @@ export const LibraryMapModel = types
       if (response.kind === "ok") {
         root.selectedBook = undefined
         root.books.delete(bookId.toString())
+        const index = root.bookIds.indexOf(bookId)
+        if (index >= 0) {
+          root.bookIds.splice(index, 1)
+        }
         return true
       }
       handleCommonApiError(response)

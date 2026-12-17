@@ -320,6 +320,7 @@ beforeAll(async () => {
 function buildSelectedLibrary() {
   return {
     addSavedSearch: vi.fn(),
+    bookIds: [1, 2],
     books: new Map([
       [
         "1",

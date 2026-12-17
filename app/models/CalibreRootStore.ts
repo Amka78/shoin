@@ -560,6 +560,22 @@ function convertSearchResult(data: ApiBookInfoCore, selectedLibrary: LibraryMap,
     })
   })
 
+  // 表示順は books マップの挿入順ではなく bookIds（サーバーの book_ids 順 = ソート順）で
+  // 管理する。メタデータが未変更のノードは上のループで再利用されるため、ソート変更で
+  // book_ids の順だけが変わってもマップの挿入順は追従しない（MST は identifier マップの
+  // ノードを同一インスタンスのまま並べ替えられない）。追加読み込み時は既存の並びの後ろに足す。
+  if (isAppend) {
+    const existingIds = new Set(selectedLibrary.bookIds)
+    for (const bookId of data.search_result.book_ids) {
+      if (!existingIds.has(bookId)) {
+        selectedLibrary.bookIds.push(bookId)
+        existingIds.add(bookId)
+      }
+    }
+  } else {
+    selectedLibrary.bookIds.replace(data.search_result.book_ids)
+  }
+
   if (data.sortable_fields) {
     // sortField: detach してから replace
     const newSortFields = data.sortable_fields.map((value) =>
