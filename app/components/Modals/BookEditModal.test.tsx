@@ -17,6 +17,7 @@ const mockFileToDataUrl = vi.fn()
 let capturedOnUploadFormat:
   | ((params: { targetFormat?: string }) => Promise<{ success: boolean; format?: string }>)
   | undefined
+let capturedImageUploaderProps: Record<string, unknown> | undefined
 
 const reactNativeMockFactory = () => ({
   ...((global as { __reactNativeMock?: Record<string, unknown> }).__reactNativeMock ?? {}),
@@ -48,7 +49,10 @@ vi.doMock("@/components", () => ({
   ),
   Heading: ({ children, tx }: { children?: ReactNode; tx?: string }) => <div>{children ?? tx}</div>,
   HStack: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
-  FormImageUploader: () => <div data-testid="form-image-uploader" />,
+  FormImageUploader: (props: Record<string, unknown>) => {
+    capturedImageUploaderProps = props
+    return <div data-testid="form-image-uploader" />
+  },
   BookEditFieldList: (props: {
     onUploadFormat?: (params: {
       targetFormat?: string
@@ -125,6 +129,32 @@ describe("BookEditModal", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     capturedOnUploadFormat = undefined
+    capturedImageUploaderProps = undefined
+  })
+
+  test("params.imageHeaders が FormImageUploader に渡る", () => {
+    render(
+      <BookEditModalTemplate
+        modal={
+          {
+            params: {
+              imageUrl: "http://calibre/get/thumb/1/lib?sz=300x400",
+              imageHeaders: { Authorization: "Digest abc123" },
+              selectedBook: createBook(),
+              fieldMetadataList: new Map(),
+              tagBrowser: [],
+              onOKPress: vi.fn(),
+            },
+            closeModal: vi.fn(),
+          } as never
+        }
+      />,
+    )
+
+    expect(capturedImageUploaderProps).toMatchObject({
+      defaultValue: "http://calibre/get/thumb/1/lib?sz=300x400",
+      headers: { Authorization: "Digest abc123" },
+    })
   })
 
   test("dirty もアップロード予定もなければ OK は押せない", () => {

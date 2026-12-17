@@ -184,6 +184,7 @@ export function BookEditModalTemplate(props: BookEditModalTemplateProps) {
             control={form.control}
             name={"cover"}
             defaultValue={props.modal.params!.imageUrl ?? ""}
+            headers={props.modal.params!.imageHeaders}
           />
           <BookEditFieldList
             book={props.modal.params!.selectedBook!}

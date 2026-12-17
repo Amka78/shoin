@@ -488,10 +488,12 @@ export const LibraryScreen: FC = observer(() => {
         if (convergenceHook.isLarge) {
           modal.openModal("BookEditModal", {
             imageUrl: imageUrl,
+            imageHeaders: imageSource.headers,
           })
         } else {
           navigation.navigate("BookEdit", {
             imageUrl: imageUrl,
+            imageHeaders: imageSource.headers,
           })
         }
       }

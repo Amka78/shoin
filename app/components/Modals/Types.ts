@@ -54,6 +54,8 @@ export type ModalStackParams = {
   }
   BookEditModal: {
     imageUrl: string
+    /** imageUrl の取得に必要な認証ヘッダー（未指定時はヘッダーなしで表示） */
+    imageHeaders?: Record<string, string>
     selectedBook?: Book
     fieldMetadataList?: FieldMetadataMap
     tagBrowser?: Category[]

@@ -78,6 +78,7 @@ export const BookEditScreen: FC = observer(() => {
               control={form.control as any}
               name={"cover"}
               defaultValue={route.params.imageUrl}
+              headers={route.params.imageHeaders}
             />
             <VStack paddingHorizontal="$3" paddingTop="$2" space="xs">
               <Text tx="bookEditScreen.fetchCoverFromUrl" fontSize="$sm" fontWeight="$medium" />

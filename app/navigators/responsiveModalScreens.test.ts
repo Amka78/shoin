@@ -36,6 +36,23 @@ describe("buildModalScreenTargets", () => {
     })
   })
 
+  test("maps BookEditModal params to the screen with auth headers", () => {
+    const params = {
+      imageUrl: "http://calibre/get/thumb/1/lib?sz=300x400",
+      imageHeaders: { Authorization: "Digest abc123" },
+    } as ModalStackParams["BookEditModal"]
+
+    const targets = buildModalScreenTargets([{ name: "BookEditModal", params }])
+
+    expect(targets?.[0]).toEqual({
+      name: "BookEdit",
+      params: {
+        imageUrl: "http://calibre/get/thumb/1/lib?sz=300x400",
+        imageHeaders: { Authorization: "Digest abc123" },
+      },
+    })
+  })
+
   test("maps BookDetailModal to the screen with a link handler", () => {
     const onLinkPress = vi.fn()
     const params = {

@@ -41,7 +41,10 @@ export const RESPONSIVE_MODAL_SCREENS: Partial<Record<keyof ModalStackParams, Mo
     },
     BookEditModal: (params) => {
       const p = params as ModalStackParams["BookEditModal"]
-      return { name: "BookEdit", params: { imageUrl: p.imageUrl } }
+      return {
+        name: "BookEdit",
+        params: { imageUrl: p.imageUrl, imageHeaders: p.imageHeaders },
+      }
     },
     BookConvertModal: (params) => {
       const p = params as ModalStackParams["BookConvertModal"]

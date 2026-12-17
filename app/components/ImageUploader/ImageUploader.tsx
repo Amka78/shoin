@@ -7,11 +7,17 @@ import { type ImageStyle, Pressable, type StyleProp, StyleSheet } from "react-na
 export type ImageUploaderProps = ImageProps & {
   onImageUpload: (url: string) => void
   ref?: Ref<React.ElementRef<typeof Pressable>>
+  /** 認証が必要な URL のとき Image に渡すリクエストヘッダー（Calibre の Digest/Basic 認証） */
+  headers?: Record<string, string>
 }
 
-export const ImageUploader = ({ ref, ...props }: ImageUploaderProps) => {
+export const ImageUploader = ({ ref, headers, ...props }: ImageUploaderProps) => {
   const palette = usePalette()
   const hasCover = Boolean(props.source)
+  // ライブラリ一覧と同じく、認証ヘッダー付きの source オブジェクトで表示しないと
+  // カバー画像の fetch が 401 で失敗する（URL 文字列のみだとヘッダーが失われる）
+  const imageSource: ImageProps["source"] =
+    headers && typeof props.source === "string" ? { uri: props.source, headers } : props.source
   const onImageSize = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
@@ -36,6 +42,7 @@ export const ImageUploader = ({ ref, ...props }: ImageUploaderProps) => {
       {hasCover ? (
         <Image
           {...props}
+          source={imageSource}
           style={[
             styles.imageSize as StyleProp<ImageStyle>,
             {
