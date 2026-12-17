@@ -534,6 +534,22 @@ export class Api {
   }
 
   /**
+   * Digest の nonce が期限切れ（画像 fetch の 401 連発）した後に challenge を取り直す。
+   * axios 経由のリクエストは 401 インターセプタが自動で再交渉するが、
+   * expo-image 等の画像 fetch は 401 を再交渉せず stale な nonce を使い続けるため、
+   * ビューアの BookPage リトライから明示的に呼ぶ。Basic は有効期限が無いため対象外。
+   */
+  async renegotiateDigestAuth(url: string): Promise<void> {
+    if (!this.credentials || this.authMethod !== "digest") return
+    const requestUrl = this.toRequestUrl(url)
+    this.digestChallenge = null
+    this.authMethod = null
+    this.digestNc = 0
+    this.notifyAuthStateChanged()
+    await this.ensureAuthNegotiated(requestUrl)
+  }
+
+  /**
    * Fetch a resource with automatic Digest/Basic auth handling.
    * Useful for callers that bypass axios but still need per-URL Digest headers.
    */

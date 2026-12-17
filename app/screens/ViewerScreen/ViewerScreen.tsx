@@ -153,6 +153,17 @@ const ViewerScreenContent: FC = observer(() => {
             uri: pagePath,
             headers: isRemotePath ? authenticationStore.getHeader(pagePath) : undefined,
           }}
+          refreshSource={async (uri, renegotiate) => {
+            // 初回リトライ時は Digest nonce の期限切れ 401 に備えて challenge を取り直す
+            if (renegotiate) {
+              await authenticationStore.refreshAuth(uri)
+            }
+            const remote = isRemoteBookImagePath(uri)
+            return {
+              uri,
+              headers: remote ? authenticationStore.getHeader(uri) : undefined,
+            }
+          }}
         />
       )
     },

@@ -266,4 +266,137 @@ describe("BookPage", () => {
 
     vi.useRealTimers()
   })
+
+  test("refreshes the source with fresh headers on retry and renegotiates auth only on the first retry", async () => {
+    const capturedSources: unknown[] = []
+    let fireError: (() => void) | null = null
+    const refreshSource = vi.fn(async (uri: string, renegotiate?: boolean) => ({
+      uri,
+      headers: { Authorization: renegotiate ? "Digest fresh" : "Digest next" },
+    }))
+
+    const retryComponentsMock = {
+      ...componentsMock,
+      Image: (props: { source: unknown; onError?: (...args: unknown[]) => void }) => {
+        capturedSources.push(props.source)
+        fireError = () => {
+          props.onError?.({})
+        }
+        const uri =
+          typeof props.source === "object" && props.source !== null && "uri" in props.source
+            ? (props.source as { uri?: string }).uri
+            : String(props.source)
+        return <img src={uri} alt="page" />
+      },
+    }
+
+    vi.doMock("@/components", () => retryComponentsMock)
+    vi.doMock(
+      "/home/amka78/private/open-bookshelf/app/components/index.ts",
+      () => retryComponentsMock,
+    )
+    vi.resetModules()
+    vi.useFakeTimers()
+    const { BookPage: BookPageWithRetry } = await import("./BookPage")
+
+    const source = {
+      uri: "http://example.com/page.jpg",
+      headers: { Authorization: "Digest stale" },
+    }
+
+    render(
+      <BookPageWithRetry
+        source={source}
+        availableWidth={375}
+        availableHeight={812}
+        refreshSource={refreshSource}
+      />,
+    )
+
+    expect(capturedSources[capturedSources.length - 1]).toBe(source)
+
+    // 1 回目の失敗 → 初回リトライは challenge を取り直して（renegotiate=true）から再フェッチ
+    act(() => {
+      fireError?.()
+    })
+    await act(async () => {
+      vi.advanceTimersByTime(1000)
+    })
+    expect(refreshSource).toHaveBeenCalledTimes(1)
+    expect(refreshSource).toHaveBeenCalledWith("http://example.com/page.jpg", true)
+    expect(capturedSources[capturedSources.length - 1]).toEqual({
+      uri: "http://example.com/page.jpg",
+      headers: { Authorization: "Digest fresh" },
+    })
+
+    // 2 回目の失敗 → 再交渉なし（renegotiate=false）で新しいヘッダーを取得
+    act(() => {
+      fireError?.()
+    })
+    await act(async () => {
+      vi.advanceTimersByTime(2000)
+    })
+    expect(refreshSource).toHaveBeenCalledTimes(2)
+    expect(refreshSource).toHaveBeenLastCalledWith("http://example.com/page.jpg", false)
+    expect(capturedSources[capturedSources.length - 1]).toEqual({
+      uri: "http://example.com/page.jpg",
+      headers: { Authorization: "Digest next" },
+    })
+
+    vi.useRealTimers()
+  })
+
+  test("discards the pending retry refresh when the URI changes before the timer fires", async () => {
+    let fireError: (() => void) | null = null
+    const refreshSource = vi.fn(async () => ({ uri: "http://example.com/next.jpg" }))
+
+    const retryComponentsMock = {
+      ...componentsMock,
+      Image: (props: { source: unknown; onError?: (...args: unknown[]) => void }) => {
+        fireError = () => {
+          props.onError?.({})
+        }
+        const uri =
+          typeof props.source === "object" && props.source !== null && "uri" in props.source
+            ? (props.source as { uri?: string }).uri
+            : String(props.source)
+        return <img src={uri} alt="page" />
+      },
+    }
+
+    vi.doMock("@/components", () => retryComponentsMock)
+    vi.doMock(
+      "/home/amka78/private/open-bookshelf/app/components/index.ts",
+      () => retryComponentsMock,
+    )
+    vi.resetModules()
+    vi.useFakeTimers()
+    const { BookPage: BookPageWithRetry } = await import("./BookPage")
+
+    function Wrapper({ page }: { page: number }) {
+      return (
+        <BookPageWithRetry
+          source={{ uri: `http://example.com/page${page}.jpg` }}
+          availableWidth={375}
+          availableHeight={812}
+          refreshSource={refreshSource}
+        />
+      )
+    }
+
+    const { rerender } = render(<Wrapper page={1} />)
+
+    act(() => {
+      fireError?.()
+    })
+    rerender(<Wrapper page={2} />)
+    await act(async () => {
+      vi.advanceTimersByTime(60000)
+    })
+
+    // タイマーは URI 変更時に破棄されるため、取り直しは呼ばれない
+    expect(refreshSource).not.toHaveBeenCalled()
+
+    vi.useRealTimers()
+  })
 })

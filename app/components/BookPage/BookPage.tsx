@@ -6,6 +6,16 @@ import { useWindowDimensions } from "react-native"
 export type BookImageProps = ImageProps & {
   availableWidth?: number
   availableHeight?: number
+  /**
+   * リトライ時に認証ヘッダーを取り直した source を返す。
+   * Digest の nonce 期限切れ（画像 fetch の 401 連発）は expo-image の onError では
+   * 検出できないため、リトライバーストの初回（renegotiate=true）で challenge を
+   * 取り直してから呼ばれる。
+   */
+  refreshSource?: (
+    uri: string,
+    renegotiate?: boolean,
+  ) => Promise<ImageProps["source"] | null> | ImageProps["source"] | null
 }
 
 // ページ画像の fetch（web では expo-image の fetch → blob → objectURL パイプライン）は
@@ -55,6 +65,7 @@ const getSourceUri = (source: ImageProps["source"]): string | undefined => {
 export function BookPage(props: BookImageProps) {
   const [sourceDimension, setSourceDimension] = useState<ImageDimension>()
   const [retryToken, setRetryToken] = useState(0)
+  const [retrySource, setRetrySource] = useState<ImageProps["source"]>()
   const retryAttemptRef = useRef(0)
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const { width: windowWidth, height: windowHeight } = useWindowDimensions()
@@ -78,6 +89,7 @@ export function BookPage(props: BookImageProps) {
     retryAttemptRef.current = 0
     clearRetryTimer()
     setRetryToken(0)
+    setRetrySource(undefined)
     return clearRetryTimer
   }, [sourceUri])
 
@@ -97,6 +109,12 @@ export function BookPage(props: BookImageProps) {
   if (getSourceUri(stableSource) !== sourceUri) {
     setStableSource(props.source)
   }
+
+  // リトライで取り直した source（新しい認証ヘッダー）は、URI が一致する間だけ使う。
+  // 待機中に別ページへ差し替わった場合（URI 変更 effect より先に解決した時など）に
+  // 古いページの source を描画しないためのガード。
+  const effectiveSource =
+    retrySource && getSourceUri(retrySource) === sourceUri ? retrySource : stableSource
 
   const dimension = sourceDimension
     ? getContainedDimension(sourceDimension, {
@@ -122,15 +140,37 @@ export function BookPage(props: BookImageProps) {
     const delay = IMAGE_RETRY_DELAYS_MS[attempt] ?? LAST_IMAGE_RETRY_DELAY_MS
     retryTimerRef.current = setTimeout(() => {
       retryTimerRef.current = null
-      // key を変えて expo-image を再マウントすると、同一 URI でも fetch が走り直す
-      setRetryToken((current) => current + 1)
+      if (!props.refreshSource) {
+        // key を変えて expo-image を再マウントすると、同一 URI でも fetch が走り直す
+        setRetryToken((current) => current + 1)
+        return
+      }
+      if (!sourceUri) {
+        setRetryToken((current) => current + 1)
+        return
+      }
+      // リトライバーストの初回（attempt === 0）は Digest nonce の期限切れ 401 に
+      // 備えて challenge を取り直してから、新しいヘッダーで再フェッチする。
+      // expo-image の onError には HTTP ステータスが含まれないためエラー種別で
+      // 分岐せず、一時的な失敗でも再交渉する（成功時は新しい nonce を得るだけ）。
+      void (async () => {
+        const refreshed = await props.refreshSource?.(sourceUri, attempt === 0)
+        // 待機中に FlashList が別ページへ差し替えた場合は、取り直し結果を破棄する
+        if (getSourceUri(props.source) !== sourceUri) {
+          return
+        }
+        if (refreshed) {
+          setRetrySource(refreshed)
+        }
+        setRetryToken((current) => current + 1)
+      })()
     }, delay)
   }
 
   return (
     <Image
       key={retryToken}
-      source={stableSource}
+      source={effectiveSource}
       style={dimension}
       contentFit={"contain"}
       pointerEvents="none"

@@ -36,6 +36,15 @@ export const AuthenticationStoreModel = types
       }
       return undefined
     },
+    /**
+     * Digest 認証の nonce が期限切れで画像が 401 になる場合に challenge を取り直す。
+     * ビューアの BookPage リトライ（初回）から呼ばれる。
+     */
+    async refreshAuth(url: string) {
+      if (store.isAuthenticated) {
+        await api.renegotiateDigestAuth(url)
+      }
+    },
   }))
 
 export type AuthenticationStore = Instance<typeof AuthenticationStoreModel>

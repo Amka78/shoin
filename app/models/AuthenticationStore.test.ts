@@ -1,4 +1,5 @@
 import { AuthenticationStoreModel } from "./AuthenticationStore"
+import { api } from "../services/api"
 
 describe("AuthenticationStore", () => {
   const testUserId = "userId"
@@ -33,5 +34,31 @@ describe("AuthenticationStore", () => {
     expect(store.userId).toBe("")
     expect(store.password).toBe("")
     expect(store.token).toBeUndefined()
+  })
+
+  test("refreshAuth renegotiates Digest auth through the api when authenticated", async () => {
+    const store = AuthenticationStoreModel.create({
+      userId: testUserId,
+      password: testPassword,
+      token: testToken,
+    })
+    const renegotiateSpy = vi.spyOn(api, "renegotiateDigestAuth").mockResolvedValue(undefined)
+
+    await store.refreshAuth("http://example.com/book-file/1/CBZ/10/20/page.jpeg")
+
+    expect(renegotiateSpy).toHaveBeenCalledWith(
+      "http://example.com/book-file/1/CBZ/10/20/page.jpeg",
+    )
+    renegotiateSpy.mockRestore()
+  })
+
+  test("refreshAuth does nothing when not authenticated", async () => {
+    const store = AuthenticationStoreModel.create({})
+    const renegotiateSpy = vi.spyOn(api, "renegotiateDigestAuth").mockResolvedValue(undefined)
+
+    await store.refreshAuth("http://example.com/book-file/1/CBZ/10/20/page.jpeg")
+
+    expect(renegotiateSpy).not.toHaveBeenCalled()
+    renegotiateSpy.mockRestore()
   })
 })

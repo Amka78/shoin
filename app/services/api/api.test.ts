@@ -464,4 +464,88 @@ describe("Api auth challenge handling", () => {
     expect(authorizations[0]).toBeUndefined()
     expect(authorizations[1]).toContain('uri="/interface-data/update')
   })
+
+  test("renegotiateDigestAuth replaces a stale challenge and re-negotiates Digest", async () => {
+    const api = new Api({ timeout: 1000, url: "http://calibrelocal" })
+    api.setCredentials("reader", "secret", "cmVhZGVyOnNlY3JldA==")
+
+    const internalApi = api as Api & {
+      authMethod: "digest" | "basic" | null
+      digestChallenge: { realm: string; nonce: string; qop?: string; algorithm?: string } | null
+      digestNc: number
+    }
+    internalApi.authMethod = "digest"
+    internalApi.digestChallenge = {
+      realm: "calibre",
+      nonce: "stale-nonce",
+      qop: "auth",
+      algorithm: "MD5",
+    }
+    internalApi.digestNc = 42
+
+    const authorizations: (string | undefined)[] = []
+    const adapter = async (config: unknown) => {
+      const headers = (config as { headers?: { get?: (name: string) => unknown } }).headers
+      authorizations.push(headers?.get?.("Authorization") as string | undefined)
+
+      if (authorizations.length === 1) {
+        return Promise.reject({
+          isAxiosError: true,
+          config,
+          response: {
+            status: 401,
+            statusText: "Unauthorized",
+            headers: {
+              "x-calibre-www-authenticate":
+                'Digest realm="calibre", nonce="fresh-nonce", qop="auth", algorithm=MD5',
+            },
+            data: "Unauthorized",
+          },
+        })
+      }
+
+      return {
+        data: {},
+        status: 200,
+        statusText: "OK",
+        headers: {},
+        config,
+      }
+    }
+    api.apisauce.axiosInstance.defaults.adapter = adapter as never
+
+    await api.renegotiateDigestAuth("http://calibrelocal/book-file/1/EPUB/10/20/Text/chapter.xhtml")
+
+    expect(authorizations).toHaveLength(2)
+    expect(authorizations[0]).toBeUndefined()
+    // 再交渉後は新しい nonce でヘッダーが作られる
+    expect(
+      api.getAuthHeaders("http://calibrelocal/book-file/1/EPUB/10/20/Text/chapter.xhtml")?.[
+        "Authorization"
+      ],
+    ).toContain('nonce="fresh-nonce"')
+  })
+
+  test("renegotiateDigestAuth no-ops for Basic auth", async () => {
+    const api = new Api({ timeout: 1000, url: "http://calibrelocal" })
+    api.setCredentials("reader", "secret", "cmVhZGVyOnNlY3JldA==")
+
+    const internalApi = api as Api & {
+      authMethod: "digest" | "basic" | null
+      digestChallenge: { realm: string; nonce: string } | null
+    }
+    internalApi.authMethod = "basic"
+    internalApi.digestChallenge = { realm: "calibre", nonce: "stale-nonce" }
+
+    const headSpy = vi.spyOn(api.apisauce.axiosInstance, "head")
+
+    await api.renegotiateDigestAuth("http://calibrelocal/book-file/1/EPUB/10/20/Text/chapter.xhtml")
+
+    expect(headSpy).not.toHaveBeenCalled()
+    expect(
+      api.getAuthHeaders("http://calibrelocal/book-file/1/EPUB/10/20/Text/chapter.xhtml")?.[
+        "Authorization"
+      ],
+    ).toContain("Basic")
+  })
 })
