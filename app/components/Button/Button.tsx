@@ -17,6 +17,29 @@ export function Button({ variant = "outline", ...restProps }: ButtonProps) {
       {...props}
       borderColor={palette.borderStrong}
       backgroundColor={isSolid ? palette.accent : "transparent"}
+      sx={
+        isSolid
+          ? {
+              ":hover": {
+                backgroundColor: palette.accentHover,
+                borderColor: palette.accentHover,
+              },
+              ":active": {
+                backgroundColor: palette.accentPressed,
+                borderColor: palette.accentPressed,
+              },
+            }
+          : {
+              ":hover": {
+                backgroundColor: palette.accentSoft,
+                borderColor: palette.accent,
+              },
+              ":active": {
+                backgroundColor: `${palette.accent}2e`,
+                borderColor: palette.accent,
+              },
+            }
+      }
       onPress={(e) => {
         const onPress = props.onPress
         if (onPress) {

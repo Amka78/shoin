@@ -15,6 +15,10 @@ export type MonochromePalette = {
   accent: string
   accentInk: string
   accentSoft: string
+  /** アクセントの一段濃い色（ボタンのホバー時などに使う） */
+  accentHover: string
+  /** アクセントの最濃色（ボタンのクリック中などに使う） */
+  accentPressed: string
 }
 
 // 案A「書院 Ink」: 和紙色の地に墨のテキスト、アクセントは朱（#B0392A）のみ。
@@ -35,6 +39,8 @@ export const lightPalette: MonochromePalette = {
   accent: "#b0392a",
   accentInk: "#fbf5ec",
   accentSoft: "rgba(176, 57, 42, 0.09)",
+  accentHover: "#9e3225",
+  accentPressed: "#8a2a1f",
 }
 
 // ダークは「夜間の墨色」: 青みのない温かい墨をベースに、視認性を上げた明るめの朱を
@@ -54,6 +60,8 @@ export const darkPalette: MonochromePalette = {
   accent: "#c95b4a",
   accentInk: "#1a1510",
   accentSoft: "rgba(201, 91, 74, 0.14)",
+  accentHover: "#b0392a",
+  accentPressed: "#9e3225",
 }
 
 export const getPalette = (mode?: "light" | "dark"): MonochromePalette =>

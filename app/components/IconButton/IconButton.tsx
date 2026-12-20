@@ -1,7 +1,7 @@
 import { HStack, MaterialCommunityIcon, Text } from "@/components"
 import type { MessageKey } from "@/i18n"
 import { usePalette } from "@/theme"
-import { type ComponentProps, useTransition } from "react"
+import { type ComponentProps, useTransition, useState } from "react"
 import { ActivityIndicator, Pressable } from "react-native"
 
 export type IconButtonProps = ComponentProps<typeof Pressable> & {
@@ -22,6 +22,8 @@ export const IconButton = ({
 }: IconButtonProps) => {
   const palette = usePalette()
   const [isPending, startTransition] = useTransition()
+  const [hovered, setHovered] = useState(false)
+  const [pressed, setPressed] = useState(false)
   const props = restProps
   const icon = (
     <MaterialCommunityIcon
@@ -29,6 +31,9 @@ export const IconButton = ({
       iconSize={iconSize}
       variant={variant}
       rotate={props.rotate}
+      color={pressed ? palette.accentInk : undefined}
+      bgColor={pressed ? palette.accent : hovered ? palette.accentSoft : undefined}
+      borderColor={pressed ? palette.accent : undefined}
     />
   )
 
@@ -43,6 +48,22 @@ export const IconButton = ({
   return pressable ? (
     <Pressable
       {...props}
+      onHoverIn={(event) => {
+        props.onHoverIn?.(event)
+        setHovered(true)
+      }}
+      onHoverOut={(event) => {
+        props.onHoverOut?.(event)
+        setHovered(false)
+      }}
+      onPressIn={(event) => {
+        props.onPressIn?.(event)
+        setPressed(true)
+      }}
+      onPressOut={(event) => {
+        props.onPressOut?.(event)
+        setPressed(false)
+      }}
       onPress={(event) => {
         const onPress = props.onPress
         if (onPress) {
