@@ -47,6 +47,64 @@ export type AppRPCType = {
         params: {}
         response: void
       }
+      // ── Mihiraki 連携（デスクトップ版のみ）──────────────────────────────
+      // 「Mihiraki で編集」: 作業フォルダへ書籍を取得 → mihiraki.exe を起動し、
+      // プロセス終了後に書き出し（<title>_mihiraki.cbz|epub）を検出するジョブを開始する。
+      // ジョブはバックグラウンドで進み、進行状況は mihirakiEditStatus でポーリングする。
+      mihirakiEditStart: {
+        params: {
+          /** Calibre の接続元 URL（設定保存・プロキシを含まない実 URL） */
+          baseUrl: string
+          /** Calibre ログインユーザー（認証未設定なら空文字） */
+          username: string
+          /** Calibre ログインパスワード（認証未設定なら空文字） */
+          password: string
+          libraryId: string
+          bookId: number
+          /** 編集対象の形式（例: "EPUB" / "CBZ"） */
+          format: string
+          /** 本のタイトル（書き出しファイル名の照合に使う） */
+          bookTitle: string
+          /** Mihiraki 実行ファイル（mihiraki.exe）のパス */
+          mihirakiPath: string
+        }
+        response: {
+          jobId: string
+          error?: string
+        }
+      }
+      // 編集ジョブの進行状況のポーリング。
+      // status: "downloading" → "editing"（mihiraki 起動済み）→ "exported"（書き出し検出）
+      //   → "uploaded"（書き戻し完了）→ "error"（error に理由）
+      // exportName / exportPath は "exported" 以降で編集後の書き出しファイルを指す。
+      mihirakiEditStatus: {
+        params: {
+          jobId: string
+        }
+        response: {
+          status: "downloading" | "editing" | "exported" | "uploaded" | "error"
+          exportName?: string
+          exportPath?: string
+          error?: string
+        }
+      }
+      // 書き出しファイルを Calibre の当該書籍の形式としてアップロードする（既存形式を置換）。
+      // 完了は mihirakiEditStatus の "uploaded" / "error" で検知する。
+      mihirakiEditWriteBack: {
+        params: {
+          jobId: string
+        }
+        response: {
+          error?: string
+        }
+      }
+      // 編集ジョブの破棄（キャンセル時）。作業フォルダの後片付けも行う。
+      mihirakiEditCancel: {
+        params: {
+          jobId: string
+        }
+        response: void
+      }
     }
     messages: {}
   }>

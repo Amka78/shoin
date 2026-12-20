@@ -9,6 +9,7 @@ import {
 import { AnnotationPanel } from "@/components/AnnotationPanel"
 import { useElectrobunModal } from "@/hooks/useElectrobunModal"
 import { useLatestCallback } from "@/hooks/useLatestCallback"
+import { toggleWebFullscreen, useViewerKeyboardShortcuts } from "@/hooks/useViewerKeyboardShortcuts"
 import { useStores } from "@/models"
 import type { ApppNavigationProp } from "@/navigators/types"
 import { useAnnotations } from "@/screens/ViewerScreen/useAnnotations"
@@ -265,6 +266,22 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
     })
   }
 
+  // ヘッダーの「しおり追加」ボタンとキーボードショートカット（b）で共用する
+  const handleAddBookmark = () => {
+    modal.openModal("AnnotationModal", {
+      supportsHighlight: false,
+      onSave: async ({ notes }) => {
+        await addBookmark(currentPage, notes || undefined)
+      },
+    })
+  }
+
+  const handleCloseMenu = () => {
+    if (viewerHook.showMenu) {
+      viewerHook.onManageMenu()
+    }
+  }
+
   // scrollIndex is read through a ref and viewerHook.onManageMenu through a
   // latest-callback, so page turns do not recreate renderPage.
   const renderPage = useCallback(
@@ -479,6 +496,45 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
 
     scrollToIndex(targetIndex, true, isHorizontalReading ? undefined : 0.5)
   }
+
+  // キーボードショートカット（web / デスクトップ向け）。ページ方向に応じて矢印キーの意味を反転する。
+  // scrollIndexRef は最新のスクロール位置を追従する ref なので、リスナーは張り直さずに済む。
+  // 注釈パネル表示中はページ送り系キー（←/→/Space/Home/End）だけ無効化する。
+  useViewerKeyboardShortcuts(
+    {
+      onNavigate: (direction) => {
+        if (data.length === 0) {
+          return
+        }
+        const currentIndex = Math.max(0, Math.min(scrollIndexRef.current, data.length - 1))
+        navigateSinglePageDirection(currentIndex, direction)
+      },
+      onGoToFirstPage: () => {
+        if (data.length === 0) {
+          return
+        }
+        scrollToIndex(0, true, isHorizontalReading ? undefined : 0.5)
+      },
+      onGoToLastPage: () => {
+        if (data.length === 0) {
+          return
+        }
+        scrollToIndex(data.length - 1, true, isHorizontalReading ? undefined : 0.5)
+      },
+      onToggleMenu: viewerHook.onManageMenu,
+      onCloseMenu: handleCloseMenu,
+      onOpenToc: viewerHook.toc ? handleShowToc : undefined,
+      onToggleFullscreen: toggleWebFullscreen,
+      onToggleAnnotationPanel: () => setShowAnnotationPanel((prev) => !prev),
+      onAddBookmark: handleAddBookmark,
+      onToggleAutoPageTurning: () => setAutoPageTurning((prev) => !prev),
+    },
+    {
+      enabled: !disableNavigation,
+      navigationEnabled: !showAnnotationPanel,
+      pageDirection: viewerHook.pageDirection,
+    },
+  )
 
   useEffect(() => {
     latestHorizontalIndexRef.current = scrollIndex
@@ -715,14 +771,7 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
                 }
               : undefined
           }
-          onAddBookmark={() => {
-            modal.openModal("AnnotationModal", {
-              supportsHighlight: false,
-              onSave: async ({ notes }) => {
-                await addBookmark(currentPage, notes || undefined)
-              },
-            })
-          }}
+          onAddBookmark={handleAddBookmark}
           onToggleAnnotationPanel={() => setShowAnnotationPanel((prev) => !prev)}
           supportsHighlight={false}
           onShowToc={viewerHook.toc ? handleShowToc : undefined}

@@ -29,7 +29,7 @@ export type GeneralApiProblem =
   /**
    * All other 4xx series errors.
    */
-  | { kind: "rejected" }
+  | { kind: "rejected"; message?: string }
   /**
    * Something truly unexpected happened. Most likely can try again. This is a catch all.
    */

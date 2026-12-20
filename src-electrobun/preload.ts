@@ -53,3 +53,25 @@ const electroview = new Electroview({ rpc })
 ;(globalThis as any).__electrobunStorageClear = async (): Promise<void> => {
   await electroview.rpc.request.storageClear({})
 }
+
+// ── Mihiraki 連携 ─────────────────────────────────────────────────────────
+// 本の詳細メニュー「Mihiraki で編集」から使う。ジョブ開始・状態・書き戻し・キャンセル。
+type MihirakiStartParams = AppRPCType["bun"]["requests"]["mihirakiEditStart"]["params"]
+type MihirakiStatusResult = AppRPCType["bun"]["requests"]["mihirakiEditStatus"]["response"]
+
+;(globalThis as any).__electrobunMihirakiEditStart = async (
+  params: MihirakiStartParams,
+): Promise<{ jobId: string; error?: string }> =>
+  electroview.rpc.request.mihirakiEditStart(params)
+
+;(globalThis as any).__electrobunMihirakiEditStatus = async (
+  jobId: string,
+): Promise<MihirakiStatusResult> => electroview.rpc.request.mihirakiEditStatus({ jobId })
+
+;(globalThis as any).__electrobunMihirakiEditWriteBack = async (
+  jobId: string,
+): Promise<{ error?: string }> => electroview.rpc.request.mihirakiEditWriteBack({ jobId })
+
+;(globalThis as any).__electrobunMihirakiEditCancel = async (jobId: string): Promise<void> => {
+  await electroview.rpc.request.mihirakiEditCancel({ jobId })
+}

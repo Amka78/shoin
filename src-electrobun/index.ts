@@ -8,6 +8,7 @@ import {
   proxyCalibreRequest,
   resolveCalibreTarget,
 } from "./calibreProxy"
+import { MihirakiJob, type MihirakiEditRequest, type MihirakiJobState } from "./mihiraki"
 import type { AppRPCType } from "./shared/rpcTypes"
 
 const bundledWebRoot = join(import.meta.dir, "..", "views", "app")
@@ -111,6 +112,48 @@ async function storageWrite(key: string, value: string): Promise<void> {
   }
 }
 
+// ── Mihiraki 連携ジョブ ──────────────────────────────────────────────────────
+// 作業ルートは書院のユーザーデータ領域の下。書き戻し成功・キャンセル時に削除する。
+const mihirakiWorkRoot = join(Utils.paths.appData, "com.electrobun.shoin", "mihiraki-work")
+mkdirSync(mihirakiWorkRoot, { recursive: true })
+
+const mihirakiJobs = new Map<string, MihirakiJob>()
+let mihirakiJobSeq = 0
+
+function mihirakiJobId(): string {
+  mihirakiJobSeq += 1
+  return `${Date.now()}-${mihirakiJobSeq}`
+}
+
+function mihirakiState(jobId: string): MihirakiJobState | null {
+  return mihirakiJobs.get(jobId)?.getState() ?? null
+}
+
+/**
+ * RPC リクエストを MihirakiJob.run 用の引数へ変換する（AppRPCType の params 依存）。
+ */
+function toMihirakiRequest(p: {
+  baseUrl: string
+  username: string
+  password: string
+  libraryId: string
+  bookId: number
+  format: string
+  bookTitle: string
+  mihirakiPath: string
+}): MihirakiEditRequest {
+  return {
+    baseUrl: p.baseUrl,
+    username: p.username,
+    password: p.password,
+    libraryId: p.libraryId,
+    bookId: p.bookId,
+    format: p.format,
+    bookTitle: p.bookTitle,
+    mihirakiPath: p.mihirakiPath,
+  }
+}
+
 const rpc = BrowserView.defineRPC<AppRPCType>({
   maxRequestTime: 10000,
   handlers: {
@@ -154,6 +197,39 @@ const rpc = BrowserView.defineRPC<AppRPCType>({
           mkdirSync(storageRoot, { recursive: true })
         } catch (error) {
           console.error("[electrobun] storage clear failed", error)
+        }
+      },
+      // ── Mihiraki 連携 ──────────────────────────────────────────────────
+      mihirakiEditStart: async (params) => {
+        const jobId = mihirakiJobId()
+        const job = new MihirakiJob(jobId, mihirakiWorkRoot)
+        mihirakiJobs.set(jobId, job)
+        // バックグラウンドで実行（RPC は即返る。進行状況は mihirakiEditStatus でポーリング）
+        void job
+          .run(toMihirakiRequest(params))
+          .catch((error) => console.error("[electrobun] mihiraki job crashed", error))
+        return { jobId }
+      },
+      mihirakiEditStatus: async (params) => {
+        const state = mihirakiState(params.jobId)
+        if (!state) return { status: "error", error: "ジョブが見つかりません" }
+        return state
+      },
+      mihirakiEditWriteBack: async (params) => {
+        const job = mihirakiJobs.get(params.jobId)
+        if (!job) return { error: "ジョブが見つかりません" }
+        // ジョブが保持する元リクエストの認証・本情報で書き戻す（fire-and-forget・
+        // 進行状況は mihirakiEditStatus でポーリング）
+        void job
+          .writeBack()
+          .catch((error) => console.error("[electrobun] mihiraki write-back crashed", error))
+        return {}
+      },
+      mihirakiEditCancel: async (params) => {
+        const job = mihirakiJobs.get(params.jobId)
+        if (job) {
+          job.kill()
+          mihirakiJobs.delete(params.jobId)
         }
       },
     },

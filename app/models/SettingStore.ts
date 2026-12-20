@@ -63,6 +63,9 @@ export const SettingStoreModel = types
     libraryTableColumnWidths: types.optional(types.map(types.number), {}),
     libraryTableColumnVisibility: types.optional(types.map(types.boolean), {}),
     bulkEditAutoRefresh: types.optional(types.boolean, true),
+    /** Mihiraki（外部のスキャン編集アプリ）の実行ファイルパス。デスクトップ版の
+     *  「Mihiraki で編集」で使う。未設定なら昇格ダイアログで入力を促す。 */
+    mihirakiPath: types.optional(types.maybeNull(types.string), null),
     coverSizeMode: types.optional(
       types.union(
         types.literal("auto"),

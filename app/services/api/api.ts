@@ -1169,7 +1169,22 @@ export class Api {
           }
 
           if (response.status >= 400) {
-            return { kind: "rejected" }
+            // rejected（主に上流の 400）の本文は原因特定の手がかりになる。
+            // Calibre のエラーメッセージ（例: "A request body containing the
+            // file data must be specified"）をログに残し、kind にも載せる。
+            let message = ""
+            try {
+              message = await response.text()
+            } catch (error) {
+              logger.warn("[Api] upload rejected body read failed", error)
+            }
+            logger.warn("[Api] upload rejected", {
+              status: response.status,
+              fileName: meta.fileName,
+              libraryName: meta.libraryName,
+              body: message,
+            })
+            return { kind: "rejected", message }
           }
 
           return { kind: "unknown", temporary: true }

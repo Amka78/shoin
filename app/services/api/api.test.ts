@@ -302,6 +302,22 @@ describe("Api with the Electrobun Calibre proxy", () => {
     expect(result).toEqual({ kind: "cannot-connect", temporary: true })
   })
 
+  test("uploadFile surfaces the upstream 400 body as rejected message", async () => {
+    const api = new Api({ timeout: 1000, url: "http://calibrelocal" })
+    api.setUrl("http://calibrelocal")
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response("A request body containing the file data must be specified", { status: 400 }),
+    )
+
+    const result = await api.uploadFile("test.epub", "lib", new File(["book"], "test.epub"))
+
+    expect(result).toEqual({
+      kind: "rejected",
+      message: "A request body containing the file data must be specified",
+    })
+  })
+
   test("fetchWithAuth proxies an upstream URL", async () => {
     const api = new Api({ timeout: 1000, url: "http://calibrelocal" })
     api.setUrl("http://calibrelocal")

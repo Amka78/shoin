@@ -1,6 +1,7 @@
 import { GradientBackground, PageManager, ViewerHeader } from "@/components"
 import { AnnotationPanel } from "@/components/AnnotationPanel"
 import { useElectrobunModal } from "@/hooks/useElectrobunModal"
+import { toggleWebFullscreen, useViewerKeyboardShortcuts } from "@/hooks/useViewerKeyboardShortcuts"
 import { observer } from "mobx-react-lite"
 import { useStores } from "@/models"
 import type { Annotation } from "@/models/calibre"
@@ -273,6 +274,50 @@ export const TextBookViewer = observer(function TextBookViewer({
     })
   }, [autoPageTurnIntervalMs, modal, settingStore])
 
+  // ヘッダーの「しおり追加」ボタンとキーボードショートカット（b）で共用する
+  const handleAddBookmark = useCallback(() => {
+    modal.openModal("AnnotationModal", {
+      onSave: async ({ notes }) => {
+        await addBookmark(
+          {
+            spineIndex: currentSpineIndex,
+            displayPage: normalizedDisplayPage,
+            totalPages,
+            spineName: currentSpinePath,
+          },
+          notes || undefined,
+        )
+      },
+    })
+  }, [addBookmark, currentSpineIndex, currentSpinePath, modal, normalizedDisplayPage, totalPages])
+
+  const handleCloseMenu = useCallback(() => {
+    if (viewerHook.showMenu) {
+      viewerHook.onManageMenu()
+    }
+  }, [viewerHook])
+
+  // キーボードショートカット（web / デスクトップ向け）。ページ方向に応じて矢印キーの意味を反転する。
+  // 注釈パネル表示中はページ送り系キー（←/→/Space/Home/End）だけ無効化する。
+  useViewerKeyboardShortcuts(
+    {
+      onNavigate: navigateDirection,
+      onGoToFirstPage: () => navigateToDisplayPage(0),
+      onGoToLastPage: () => navigateToDisplayPage(totalPages - 1),
+      onToggleMenu: viewerHook.onManageMenu,
+      onCloseMenu: handleCloseMenu,
+      onOpenToc: viewerHook.toc ? handleShowToc : undefined,
+      onToggleFullscreen: toggleWebFullscreen,
+      onToggleAnnotationPanel: () => setShowAnnotationPanel((prev) => !prev),
+      onAddBookmark: handleAddBookmark,
+      onToggleAutoPageTurning: () => setAutoPageTurning((prev) => !prev),
+    },
+    {
+      navigationEnabled: !showAnnotationPanel,
+      pageDirection: viewerHook.pageDirection,
+    },
+  )
+
   const handleTextSelection = useCallback(
     (text: string) => {
       modal.openModal("AnnotationModal", {
@@ -456,21 +501,7 @@ export const TextBookViewer = observer(function TextBookViewer({
             onSelectPageDirection={(pageDirection) => {
               viewerHook.onSetPageDirection(pageDirection)
             }}
-            onAddBookmark={() => {
-              modal.openModal("AnnotationModal", {
-                onSave: async ({ notes }) => {
-                  await addBookmark(
-                    {
-                      spineIndex: currentSpineIndex,
-                      displayPage: normalizedDisplayPage,
-                      totalPages,
-                      spineName: currentSpinePath,
-                    },
-                    notes || undefined,
-                  )
-                },
-              })
-            }}
+            onAddBookmark={handleAddBookmark}
             onToggleAnnotationPanel={() => setShowAnnotationPanel((prev) => !prev)}
             supportsHighlight={true}
             onShowToc={viewerHook.toc ? handleShowToc : undefined}

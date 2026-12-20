@@ -30,8 +30,33 @@ declare global {
     __electrobunStorageSet?: (key: string, value: string) => Promise<void>
     __electrobunStorageRemove?: (key: string) => Promise<void>
     __electrobunStorageClear?: () => Promise<void>
+    /**
+     * Mihiraki 連携（本の詳細メニュー「Mihiraki で編集」）。メインプロセスが
+     * 作業フォルダへ書籍を取得 → mihiraki.exe を起動 → 書き出しを検出し、
+     * 確認後に Calibre へ書き戻す。
+     */
+    __electrobunMihirakiEditStart?: (params: {
+      baseUrl: string
+      username: string
+      password: string
+      libraryId: string
+      bookId: number
+      format: string
+      bookTitle: string
+      mihirakiPath: string
+    }) => Promise<{ jobId: string; error?: string }>
+    __electrobunMihirakiEditStatus?: (jobId: string) => Promise<
+      | { status: "downloading" | "editing" | "exported" | "uploaded" | "error"; exportName?: string; exportPath?: string; error?: string }
+      | { status: "error"; error?: string }
+    >
+    __electrobunMihirakiEditWriteBack?: (jobId: string) => Promise<{ error?: string }>
+    __electrobunMihirakiEditCancel?: (jobId: string) => Promise<void>
   }
 }
+
+export type MihirakiEditStatus =
+  | { status: "downloading" | "editing" | "exported" | "uploaded"; exportName?: string; exportPath?: string }
+  | { status: "error"; error: string; exportName?: string; exportPath?: string }
 
 export function isElectrobun(): boolean {
   return typeof window !== "undefined" && window.__ELECTROBUN__ === true
@@ -86,4 +111,58 @@ export async function storageClear(): Promise<void> {
     return
   }
   await window.__electrobunStorageClear()
+}
+
+// ── Mihiraki 連携 ───────────────────────────────────────────────────────────
+
+export type MihirakiEditStartParams = {
+  baseUrl: string
+  username: string
+  password: string
+  libraryId: string
+  bookId: number
+  format: string
+  bookTitle: string
+  mihirakiPath: string
+}
+
+/**
+ * Mihiraki 編集ジョブを開始する。返り値の jobId で mihirakiEditStatus をポーリングする。
+ * 非 Electrobun（Web / モバイル）では実行されず error を返す。
+ */
+export async function mihirakiEditStart(
+  params: MihirakiEditStartParams,
+): Promise<{ jobId: string; error?: string }> {
+  if (!isElectrobun() || !window.__electrobunMihirakiEditStart) {
+    return { error: "Mihiraki 連携はデスクトップ版のみです" }
+  }
+  return window.__electrobunMihirakiEditStart(params)
+}
+
+/** Mihiraki 編集ジョブの進行状況（ポーリング）。 */
+export async function mihirakiEditStatus(jobId: string): Promise<MihirakiEditStatus> {
+  if (!isElectrobun() || !window.__electrobunMihirakiEditStatus) {
+    return { status: "error", error: "Mihiraki 連携はデスクトップ版のみです" }
+  }
+  const result = await window.__electrobunMihirakiEditStatus(jobId)
+  if (result.status === "error" && !result.error) {
+    return { status: "error", error: "Mihiraki のジョブでエラーが発生しました" }
+  }
+  return result as MihirakiEditStatus
+}
+
+/** 書き出しファイルを Calibre へ書き戻す。 */
+export async function mihirakiEditWriteBack(jobId: string): Promise<{ error?: string }> {
+  if (!isElectrobun() || !window.__electrobunMihirakiEditWriteBack) {
+    return { error: "Mihiraki 連携はデスクトップ版のみです" }
+  }
+  return window.__electrobunMihirakiEditWriteBack(jobId)
+}
+
+/** Mihiraki 編集ジョブをキャンセルする（起動中のプロセス終了 + 作業フォルダ削除）。 */
+export async function mihirakiEditCancel(jobId: string): Promise<void> {
+  if (!isElectrobun() || !window.__electrobunMihirakiEditCancel) {
+    return
+  }
+  await window.__electrobunMihirakiEditCancel(jobId)
 }
