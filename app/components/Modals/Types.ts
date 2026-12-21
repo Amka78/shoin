@@ -51,6 +51,8 @@ export type ModalStackParams = {
     onEditBook?: () => void
     onRunCoverOcr?: () => void
     onDeleteBook?: () => void
+    /** デスクトップ版のみ: 外部のスキャン編集アプリ（Mihiraki）で編集 */
+    onEditWithMihiraki?: () => void
   }
   BookEditModal: {
     imageUrl: string
@@ -110,4 +112,12 @@ export type ModalStackParams = {
     editingName?: string
   }
   SavedSearchManagerModal: Record<string, never>
+  /** 「Mihiraki で編集」: 外部のスキャン編集アプリで本を編集して Calibre へ書き戻す。 */
+  MihirakiEditModal: {
+    libraryId: string
+    bookId: number
+    /** 編集対象の形式（"EPUB" / "CBZ"。大文字） */
+    format: string
+    bookTitle: string
+  }
 }

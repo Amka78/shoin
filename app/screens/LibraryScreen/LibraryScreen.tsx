@@ -32,6 +32,7 @@ import { api } from "@/services/api"
 import { deleteCachedBookImages } from "@/utils/bookImageCache"
 import { getGridCoverSize, getGridNumColumns } from "@/utils/coverSize"
 import { getNextLibraryViewMode, normalizeLibraryViewMode } from "@/utils/libraryViewMode"
+import { canEditWithMihiraki, openMihirakiEdit } from "@/utils/openMihirakiEdit"
 import { perfLog, perfNow } from "@/utils/perf"
 import { useIsFocused, useNavigation } from "@react-navigation/native"
 import { observer } from "mobx-react-lite"
@@ -515,11 +516,23 @@ export const LibraryScreen: FC = observer(() => {
       const onOpenBookDetail = async () => {
         if (!(await selectBookForAction(item.id))) return
         if (convergenceHook.isLarge) {
+          const selectedBook = calibreRootStore.selectedLibrary?.selectedBook
           modal.openModal("BookDetailModal", {
             imageUrl: imageUrl,
             onLinkPress: (query) => {
               libraryHook.onSearch(query)
             },
+            onEditWithMihiraki:
+              selectedBook && canEditWithMihiraki(selectedBook.metaData?.formats ?? [])
+                ? () =>
+                    openMihirakiEdit({
+                      modal,
+                      libraryId: calibreRootStore.selectedLibrary!.id,
+                      bookId: selectedBook.id,
+                      formats: selectedBook.metaData?.formats ?? [],
+                      bookTitle: selectedBook.metaData?.title ?? "",
+                    })
+                : undefined,
           })
         } else {
           navigation.navigate("BookDetail", {

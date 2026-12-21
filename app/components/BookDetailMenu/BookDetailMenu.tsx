@@ -8,6 +8,8 @@ export type BookDetailMenuProps = {
   onEditBook: () => void
   onRunCoverOcr?: () => void
   onDeleteBook: () => void
+  /** デスクトップ版のみ: 外部のスキャン編集アプリ（Mihiraki）で編集する。未指定ならボタン非表示 */
+  onEditWithMihiraki?: () => void
   /** 未指定なら「詳細を表示」ボタン自体を描画しない（詳細画面・詳細モーダルでは渡さない）。 */
   onOpenBookDetail?: () => void
   onShareLink?: () => void
@@ -128,6 +130,16 @@ export function BookDetailMenu(props: BookDetailMenuProps) {
           tooltipTx="bookDetailMenu.ocrTooltip"
         />
       ) : null}
+      {props.onEditWithMihiraki != null && (
+        <TooltipIconButton
+          {...sharedIconButtonProps}
+          name={"pencil"}
+          iconSize={iconSize}
+          onPress={wrapMenuAction(props.onEditWithMihiraki)}
+          testID="book-detail-mihiraki-button"
+          tooltipTx="bookDetailMenu.editWithMihirakiTooltip"
+        />
+      )}
       <TooltipIconButton
         {...sharedIconButtonProps}
         name={"trash-can"}

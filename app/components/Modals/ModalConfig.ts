@@ -14,6 +14,7 @@ import { ErrorModal } from "./ErrorModal"
 import { FormatSelectModal } from "./FormatSelectModal"
 import { JobQueueModal } from "./JobQueueModal"
 import { LoginModal } from "./LoginModal"
+import { MihirakiEditModal } from "./MihirakiEditModal"
 import { ReadingSettingsModal } from "./ReadingSettingsModal"
 import { ReadingStatsModal } from "./ReadingStatsModal"
 import { SaveSearchModal } from "./SaveSearchModal"
@@ -39,6 +40,7 @@ export const modalConfig: ModalStackConfig = {
   FormatSelectModal,
   JobQueueModal,
   LoginModal,
+  MihirakiEditModal,
   ReadingSettingsModal,
   ReadingStatsModal,
   SaveSearchModal,

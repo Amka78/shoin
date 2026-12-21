@@ -109,6 +109,7 @@ export function BookDetailModalTemplate(props: BookDetailModalTemplateProps) {
               onEditBook={props.modal.params!.onEditBook!}
               onRunCoverOcr={props.modal.params!.onRunCoverOcr!}
               onDeleteBook={props.modal.params!.onDeleteBook!}
+              onEditWithMihiraki={props.modal.params!.onEditWithMihiraki}
             />
             <BookDetailFieldList
               book={props.modal.params!.selectedBook!}

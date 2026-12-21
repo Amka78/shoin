@@ -150,6 +150,7 @@ const ko: Translations = {
     },
     formatSelectModal: {
       title: "형식을 선택하세요.",
+      editTitle: "Mihiraki로 편집할 형식을 선택하세요.",
     },
     loginModal: {
       title: "로그인 정보를 입력하세요.",
@@ -321,6 +322,26 @@ const ko: Translations = {
     deleteTooltip: "책 삭제",
     shareLinkTooltip: "링크 공유",
     setStatusTooltip: "읽기 상태 설정",
+    editWithMihirakiTooltip: "Mihiraki로 편집",
+  },
+  mihirakiEdit: {
+    title: "Mihiraki로 편집",
+    pathTitle: "Mihiraki 경로가 설정되지 않았습니다",
+    pathMessage: "먼저 '사용자 설정'에서 Mihiraki 실행 파일 경로를 지정하세요.",
+    noConnection: "Calibre 연결이 설정되지 않았습니다.",
+    errorTitle: "Mihiraki로 편집하지 못했습니다",
+    startFailed: "Mihiraki 편집 작업을 시작하지 못했습니다.",
+    downloading: "책을 가져오는 중…",
+    editing: "Mihiraki에서 편집 중입니다. 편집이 끝나면 Mihiraki를 닫으세요.",
+    exportedMessage: "Mihiraki가 내보낸 파일을 찾았습니다.",
+    writeBackPrompt: "이 파일을 Calibre에 다시 기록할까요? (기존 형식을 교체합니다)",
+    writeBack: "다시 기록",
+    skipWriteBackMessage:
+      "Calibre에 다시 기록하는 것을 건너뛸까요? 내보낸 파일은 임시 작업 폴더에 남습니다 (이 작업을 취소하면 삭제됩니다).",
+    uploading: "Calibre에 업로드 중…",
+    errorDetail: "오류 세부 정보:",
+    successTitle: "편집 완료",
+    successMessage: "편집한 파일을 Calibre에 다시 기록했습니다.",
   },
   bookOcrReviewScreen: {
     title: "표지 OCR",
@@ -353,6 +374,8 @@ const ko: Translations = {
     bookCoverSizeBreakpointMd: "태블릿 (480-991px)",
     bookCoverSizeBreakpointLg: "데스크톱 (992px+)",
     bookCoverSizeByBreakpointHint: "화면 너비별로 크기를 지정할 수 있습니다 (비어 있으면 기본값)",
+    mihirakiPath: "Mihiraki 실행 파일 경로 (데스크톱)",
+    mihirakiPathHint: "'Mihiraki로 편집'에서 사용합니다. 비워 두면 초기화됩니다.",
   },
   seriesNavigation: {
     prevBook: "이전",

@@ -29,6 +29,8 @@ export const BookDetailScreen: FC = observer(() => {
     handleDownloadFormat,
     handleDeleteFormat,
     handleUploadFormat,
+    handleEditWithMihiraki,
+    canEditWithMihiraki,
   } = useBookDetail()
 
   const { hasSeries, prevBook, nextBook, currentIndex, seriesBooks, seriesName, navigateTo } =
@@ -46,6 +48,7 @@ export const BookDetailScreen: FC = observer(() => {
         onDeleteBook={handleDeleteBook}
         onShareLink={handleShareLink}
         onSendByEmail={handleSendByEmail}
+        onEditWithMihiraki={canEditWithMihiraki ? handleEditWithMihiraki : undefined}
       />
       <BookDetailFieldList
         book={selectedBook}

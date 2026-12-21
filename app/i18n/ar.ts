@@ -150,6 +150,7 @@ const ar: Translations = {
     },
     formatSelectModal: {
       title: "اختر التنسيق.",
+      editTitle: "اختر تنسيقًا للتعديل باستخدام Mihiraki.",
     },
     loginModal: {
       title: "أدخل معلومات تسجيل الدخول.",
@@ -258,6 +259,26 @@ const ar: Translations = {
     deleteTooltip: "حذف الكتاب",
     shareLinkTooltip: "مشاركة الرابط",
     setStatusTooltip: "تعيين حالة القراءة",
+    editWithMihirakiTooltip: "التعديل باستخدام Mihiraki",
+  },
+  mihirakiEdit: {
+    title: "التعديل باستخدام Mihiraki",
+    pathTitle: "مسار Mihiraki غير مضبوط",
+    pathMessage: "حدد مسار ملف Mihiraki التنفيذي في 'تفضيلات المستخدم' أولاً.",
+    noConnection: "اتصال Calibre غير مضبوط.",
+    errorTitle: "فشل التعديل باستخدام Mihiraki",
+    startFailed: "تعذر بدء مهمة تحرير Mihiraki.",
+    downloading: "جارٍ تنزيل الكتاب…",
+    editing: "جارٍ التحرير في Mihiraki. عند الانتهاء، أغلق Mihiraki.",
+    exportedMessage: "تم العثور على ملف صدره Mihiraki.",
+    writeBackPrompt: "هل تريد إعادة كتابة هذا الملف إلى Calibre؟ (استبدال التنسيق الأصلي)",
+    writeBack: "إعادة الكتابة",
+    skipWriteBackMessage:
+      "تخطي إعادة الكتابة إلى Calibre؟ سيبقى الملف المُصدَّر في مجلد العمل المؤقت (سيُحذف عند إلغاء هذه المهمة).",
+    uploading: "جارٍ الرفع إلى Calibre…",
+    errorDetail: "تفاصيل الخطأ:",
+    successTitle: "اكتمل التحرير",
+    successMessage: "تمت إعادة كتابة الملف المعدل إلى Calibre.",
   },
   bookOcrReviewScreen: {
     title: "OCR الغلاف",
@@ -290,6 +311,8 @@ const ar: Translations = {
     bookCoverSizeBreakpointMd: "الجهاز اللوحي (480-991px)",
     bookCoverSizeBreakpointLg: "سطح المكتب (992px+)",
     bookCoverSizeByBreakpointHint: "يمكن تحديد الحجم لكل عرض شاشة (اتركه فارغًا للافتراضي)",
+    mihirakiPath: "مسار ملف Mihiraki التنفيذي (سطح المكتب)",
+    mihirakiPathHint: "يُستخدم في 'التعديل باستخدام Mihiraki'. اتركه فارغًا للمسح.",
   },
   bookConvertScreen: {
     inputFormat: "التنسيقات الحالية",

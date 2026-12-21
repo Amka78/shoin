@@ -2,6 +2,7 @@ import { Button, Heading, InputField, Text } from "@/components"
 import { type MessageKey, translate } from "@/i18n"
 import { useStores } from "@/models"
 import { usePalette } from "@/theme"
+import { isElectrobun } from "@/utils/electrobunBridge"
 import {
   COVER_SIZE_BREAKPOINTS,
   COVER_SIZE_DEFAULT_CUSTOM,
@@ -180,6 +181,22 @@ export const UserPreferencesModal = observer((props: UserPreferencesModalProps) 
       </Header>
       <Body>
         <VStack space="lg" padding="$2">
+          {isElectrobun() ? (
+            <VStack space="sm">
+              <Text tx="userPreferences.mihirakiPath" fontWeight="$bold" />
+              <Text tx="userPreferences.mihirakiPathHint" fontSize="$xs" />
+              <Input variant="underlined" size="sm">
+                <InputField
+                  value={settingStore.mihirakiPath ?? ""}
+                  onChangeText={settingStore.setMihirakiPath}
+                  placeholder="C:\\dev\\Mihiraki\\target\\x86_64-pc-windows-msvc\\release\\mihiraki.exe"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  testID="mihiraki-path-input"
+                />
+              </Input>
+            </VStack>
+          ) : null}
           <VStack space="sm">
             <Text tx="userPreferences.preferredFormat" fontWeight="$bold" />
             <ChipRow options={FORMAT_OPTIONS} selected={selectedFormat} onSelect={onSelectFormat} />

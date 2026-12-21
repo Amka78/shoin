@@ -162,6 +162,7 @@ const ja: Translations = {
     },
     formatSelectModal: {
       title: "形式を選択してください。",
+      editTitle: "Mihiraki で編集する形式を選択してください。",
     },
     loginModal: {
       title: "ログイン情報を入力してください。",
@@ -271,6 +272,26 @@ const ja: Translations = {
     deleteTooltip: "書籍を削除",
     shareLinkTooltip: "リンクを共有",
     setStatusTooltip: "読書ステータスを設定",
+    editWithMihirakiTooltip: "Mihiraki で編集",
+  },
+  mihirakiEdit: {
+    title: "Mihiraki で編集",
+    pathTitle: "Mihiraki のパスが未設定です",
+    pathMessage: "先に「ユーザー設定」で Mihiraki の実行ファイルパスを指定してください。",
+    noConnection: "Calibre の接続が設定されていません。",
+    errorTitle: "Mihiraki で編集できませんでした",
+    startFailed: "Mihiraki の編集ジョブを開始できませんでした。",
+    downloading: "本を取得しています…",
+    editing: "Mihiraki で編集中です。編集が終わったら Mihiraki を閉じてください。",
+    exportedMessage: "Mihiraki が書き出したファイルが見つかりました。",
+    writeBackPrompt: "このファイルを Calibre へ書き戻しますか？（元の形式を置き換えます）",
+    writeBack: "書き戻す",
+    skipWriteBackMessage:
+      "Calibre への書き戻しをスキップしますか？書き出しファイルは一時作業フォルダに残ります（このジョブをキャンセルすると削除されます）。",
+    uploading: "Calibre へアップロード中…",
+    errorDetail: "エラー詳細:",
+    successTitle: "編集完了",
+    successMessage: "編集したファイルを Calibre へ書き戻しました。",
   },
   userPreferences: {
     title: "ユーザー設定",
@@ -291,6 +312,8 @@ const ja: Translations = {
     bookCoverSizeBreakpointMd: "タブレット (480-991px)",
     bookCoverSizeBreakpointLg: "デスクトップ (992px+)",
     bookCoverSizeByBreakpointHint: "画面幅ごとにサイズを指定できます（空欄は既定値）",
+    mihirakiPath: "Mihiraki 実行ファイルのパス（デスクトップ）",
+    mihirakiPathHint: "「Mihiraki で編集」で使います。空欄でクリア。",
   },
   bookConvertScreen: {
     inputFormat: "現在のフォーマット",

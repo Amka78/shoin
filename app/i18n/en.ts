@@ -161,6 +161,7 @@ const en = {
     },
     formatSelectModal: {
       title: "Select format.",
+      editTitle: "Select a format to edit with Mihiraki.",
     },
     loginModal: {
       title: "Input login information.",
@@ -269,6 +270,26 @@ const en = {
     deleteTooltip: "Delete book",
     shareLinkTooltip: "Share Link",
     setStatusTooltip: "Set reading status",
+    editWithMihirakiTooltip: "Edit with Mihiraki",
+  },
+  mihirakiEdit: {
+    title: "Edit with Mihiraki",
+    pathTitle: "Mihiraki path not set",
+    pathMessage: "Set the Mihiraki executable path in User Preferences first.",
+    noConnection: "Calibre connection is not configured.",
+    errorTitle: "Mihiraki edit failed",
+    startFailed: "Could not start the Mihiraki edit job.",
+    downloading: "Downloading the book…",
+    editing: "Editing in Mihiraki… When finished, close Mihiraki.",
+    exportedMessage: "Mihiraki exported the edited file.",
+    writeBackPrompt: "Do you want to write this file back to Calibre (replacing the original format)?",
+    writeBack: "Write back",
+    skipWriteBackMessage:
+      "Skip writing back to Calibre? The exported file remains in the temporary work folder and will be removed when this job is cancelled.",
+    uploading: "Uploading to Calibre…",
+    errorDetail: "Error details:",
+    successTitle: "Edit complete",
+    successMessage: "The edited file was written back to Calibre.",
   },
   userPreferences: {
     title: "User Preferences",
@@ -289,6 +310,9 @@ const en = {
     bookCoverSizeBreakpointMd: "Tablet (480-991px)",
     bookCoverSizeBreakpointLg: "Desktop (992px+)",
     bookCoverSizeByBreakpointHint: "Set a size per screen width. Leave blank to use the default.",
+    mihirakiPath: "Mihiraki executable path (desktop)",
+    mihirakiPathHint:
+      "Used by \"Edit with Mihiraki\". Leave blank to clear.",
   },
   bookConvertScreen: {
     inputFormat: "Current formats",

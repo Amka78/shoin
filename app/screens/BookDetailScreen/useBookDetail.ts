@@ -4,6 +4,10 @@ import { type MessageKey, translate } from "@/i18n"
 import { useStores } from "@/models"
 import type { AppStackParamList, ApppNavigationProp } from "@/navigators/types"
 import { api } from "@/services/api"
+import {
+  canEditWithMihiraki as canEditWithMihirakiFormats,
+  openMihirakiEdit,
+} from "@/utils/openMihirakiEdit"
 import { loadFileToDataUrl } from "@/utils/loadFileToDataUrl"
 import { type RouteProp, useNavigation, useRoute } from "@react-navigation/native"
 import * as DocumentPicker from "expo-document-picker"
@@ -136,6 +140,22 @@ export function useBookDetail() {
       })
     }
   }
+
+  // Mihiraki で編集: デスクトップ版のみ・対象形式（EPUB/CBZ）がある本だけ表示。
+  // 複数形式あれば選択してから編集モーダルを開く
+  const handleEditWithMihiraki = () => {
+    openMihirakiEdit({
+      modal,
+      libraryId: selectedLibrary.id,
+      bookId: selectedBook.id,
+      formats: (selectedBook.metaData?.formats ?? []) as Array<string | number>,
+      bookTitle: selectedBook.metaData?.title ?? "",
+    })
+  }
+  // デスクトップ版 + 対象形式が有るときだけメニューへ出る（onEditWithMihiraki は undefined でも可）
+  const canEditWithMihiraki = canEditWithMihirakiFormats(
+    (selectedBook.metaData?.formats ?? []) as Array<string | number>,
+  )
 
   const handleSendByEmail = () => {
     const book = calibreRootStore.selectedLibrary?.selectedBook
@@ -298,5 +318,7 @@ export function useBookDetail() {
     handleDownloadFormat,
     handleDeleteFormat,
     handleUploadFormat,
+    handleEditWithMihiraki,
+    canEditWithMihiraki,
   }
 }

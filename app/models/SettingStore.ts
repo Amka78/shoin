@@ -143,6 +143,9 @@ export const SettingStoreModel = types
     setBulkEditAutoRefresh(enabled: boolean) {
       store.bulkEditAutoRefresh = enabled
     },
+    setMihirakiPath(path: string) {
+      store.mihirakiPath = path.trim() ? path.trim() : null
+    },
     setCoverSizeMode(mode: CoverSizeMode) {
       store.coverSizeMode = mode
     },
