@@ -1,6 +1,6 @@
 import { Box, FlatList, type FlatListProps, PreparingOverlay, ScrollView } from "@/components"
 import type { Book } from "@/models/calibre"
-import { Fragment, useEffect, useRef } from "react"
+import { Fragment } from "react"
 import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -40,23 +40,6 @@ export function LibraryBookList({
   ListHeaderComponent,
 }: LibraryBookListProps) {
   const window = useWindowDimensions()
-
-  // TEMP DIAGNOSTIC: Track numColumns changes to identify layout gaps
-  const prevNumColumnsRef = useRef(numColumns)
-  useEffect(() => {
-    if (prevNumColumnsRef.current !== numColumns) {
-      console.log(
-        JSON.stringify({
-          tag: "LibraryBookList-numColumns-change",
-          from: prevNumColumnsRef.current,
-          to: numColumns,
-          bookListLength: bookList.length,
-          windowWidth: window.width,
-        }),
-      )
-      prevNumColumnsRef.current = numColumns
-    }
-  }, [numColumns, bookList.length, window.width])
 
   const list = (
     <FlatList<Book>

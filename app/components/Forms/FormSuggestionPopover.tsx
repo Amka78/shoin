@@ -84,26 +84,6 @@ export function FormSuggestionPopover(props: FormSuggestionPopoverProps) {
     }
   }, [isOpen])
 
-  useEffect(() => {
-    if (Platform.OS !== "web" || typeof document === "undefined") return undefined
-
-    const onPointerDownCapture = (event: Event) => {
-      const target = event.target as HTMLElement | null
-      const testId = target?.getAttribute?.("data-testid") ?? target?.tagName ?? "?"
-      const pointerEvent = event as PointerEvent
-      console.log(
-        "TEMP DIAGNOSTIC pointerdown",
-        JSON.stringify({
-          targetTestId: testId.slice(0, 80),
-          x: Math.round(pointerEvent.clientX ?? -1),
-          y: Math.round(pointerEvent.clientY ?? -1),
-        }),
-      )
-    }
-    document.addEventListener("pointerdown", onPointerDownCapture, true)
-    return () => document.removeEventListener("pointerdown", onPointerDownCapture, true)
-  }, [])
-
   // On web, render a simple dropdown to avoid Popover focus trapping issues
   if (Platform.OS === "web") {
     const suggestions =
@@ -132,15 +112,11 @@ export function FormSuggestionPopover(props: FormSuggestionPopoverProps) {
                   data-testid={`${
                     candidateTestIDPrefix ?? `${testIdPrefix}-suggestion`
                   }-${encodeURIComponent(candidate)}`}
-                  // TEMP DIAGNOSTIC: pointerdown で即時選択する（click 成立前に候補が消える
-                  // 環境でも選択が確定する）。preventDefault でフォーカス移動（input blur）を
-                  // 防ぎ、候補の unmount を click 成立後まで遅らせる。
+                  // pointerdown で即時選択する（click 成立前に候補が消える環境でも選択が確定する）。
+                  // preventDefault でフォーカス移動（input blur）を防ぎ、候補の unmount を
+                  // click 成立後まで遅らせる。
                   onPointerDown={(event) => {
                     event.preventDefault()
-                    console.log(
-                      "TEMP DIAGNOSTIC candidate onPointerDown",
-                      JSON.stringify({ candidate }),
-                    )
                     onSelect(candidate)
                   }}
                   onKeyDown={(event) => {
