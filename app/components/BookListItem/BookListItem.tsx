@@ -15,6 +15,7 @@ import {
 import type { Book } from "@/models/calibre/BookModel"
 import { usePalette } from "@/theme"
 import { typography } from "@/theme/typography"
+import { observer } from "mobx-react-lite"
 import { memo } from "react"
 import { Pressable, StyleSheet } from "react-native"
 
@@ -45,7 +46,9 @@ const STATUS_ICON: Record<
 
 // React.memo: prevents re-rendering when the list's renderItem callback
 // recreates closure props but the actual values are unchanged.
-export const BookListItem = memo(function BookListItem({
+// observer: 行を memo 化しても、メタデータ編集（タイトル・著者など）は
+// 親の再レンダーを待たずに行自身が購読して反映する。
+const BookListItemBase = observer(function BookListItem({
   book,
   source,
   readStatus,
@@ -200,6 +203,8 @@ export const BookListItem = memo(function BookListItem({
     </VStack>
   )
 })
+
+export const BookListItem = memo(BookListItemBase)
 
 const styles = StyleSheet.create({
   row: {

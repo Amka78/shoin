@@ -1,6 +1,4 @@
 import {
-  BookImageItem,
-  BookListItem,
   Box,
   type CalibreFieldOperator,
   type FlatList,
@@ -24,9 +22,10 @@ import { useConvergence } from "@/hooks/useConvergence"
 import { useDeleteBook } from "@/hooks/useDeleteBook"
 import { useDownloadBook } from "@/hooks/useDownloadBook"
 import { useElectrobunModal } from "@/hooks/useElectrobunModal"
+import { useLatestCallback } from "@/hooks/useLatestCallback"
 import { useOpenViewer } from "@/hooks/useOpenViewer"
 import { useStores } from "@/models"
-import type { Book } from "@/models/calibre"
+import type { Book, SavedSearch } from "@/models/calibre"
 import type { ApppNavigationProp } from "@/navigators/types"
 import { api } from "@/services/api"
 import { deleteCachedBookImages } from "@/utils/bookImageCache"
@@ -44,13 +43,13 @@ import {
   useWindowDimensions,
 } from "react-native"
 import { LibraryBookList } from "./LibraryBookList"
+import { LibraryBookRow, type LibraryBookRowActions } from "./LibraryBookRow"
 import { LibraryDisconnectedState } from "./LibraryDisconnectedState"
 import {
   DEFAULT_LIBRARY_TABLE_COLUMN_WIDTHS,
   type LibraryTableColumnKey,
   type LibraryTableColumnWidths,
   LibraryTableHeader,
-  LibraryTableItem,
   clampColumnWidth,
   computeLibraryTableMinWidth,
   createLibraryTableFieldLabels,
@@ -67,99 +66,109 @@ import { useLibrary } from "./useLibrary"
 import { useLibraryScrollPosition } from "./useLibraryScrollPosition"
 
 type LibrarySearchHeaderProps = {
-  convergenceHook: ReturnType<typeof useConvergence>
-  libraryHook: ReturnType<typeof useLibrary>
+  isLarge: boolean
   selectedLibrary: ReturnType<typeof useStores>["calibreRootStore"]["selectedLibrary"]
   settingStore: ReturnType<typeof useStores>["settingStore"]
+  headerSearchText: string
+  searchSuggestions: string[]
+  onSearch: (searchCondition?: string) => Promise<void>
   onSort: (sortKey: string) => void
   onSelectVirtualLibrary: (vl: string | null) => Promise<void>
+  applySavedSearch: (entry: SavedSearch) => Promise<void>
+  completeSearchParameter: (text: string) => string
+  completeOperator: (text: string) => string
+  setHeaderSearchText: (text: string) => void
 }
 
-const LibrarySearchHeader = observer(
-  ({
-    convergenceHook,
-    libraryHook,
-    selectedLibrary,
-    settingStore,
-    onSort,
-    onSelectVirtualLibrary,
-  }: LibrarySearchHeaderProps) => {
-    const modal = useElectrobunModal()
-    const [draftText, setDraftText] = useState(libraryHook.headerSearchText)
+const LibrarySearchHeader = observer(function LibrarySearchHeader({
+  isLarge,
+  selectedLibrary,
+  settingStore,
+  headerSearchText,
+  searchSuggestions,
+  onSearch,
+  onSort,
+  onSelectVirtualLibrary,
+  applySavedSearch,
+  completeSearchParameter,
+  completeOperator,
+  setHeaderSearchText,
+}: LibrarySearchHeaderProps) {
+  const modal = useElectrobunModal()
+  const [draftText, setDraftText] = useState(headerSearchText)
 
-    // Only sync draft text when headerSearchText changes externally (e.g., after search)
-    // Use a ref to track previous value and avoid resetting on every render
-    const prevHeaderTextRef = useRef(libraryHook.headerSearchText)
+  // Only sync draft text when headerSearchText changes externally (e.g., after search)
+  // Use a ref to track previous value and avoid resetting on every render
+  const prevHeaderTextRef = useRef(headerSearchText)
 
-    useEffect(() => {
-      if (prevHeaderTextRef.current !== libraryHook.headerSearchText) {
-        setDraftText(libraryHook.headerSearchText)
-        prevHeaderTextRef.current = libraryHook.headerSearchText
-      }
-    }, [libraryHook.headerSearchText])
+  useEffect(() => {
+    if (prevHeaderTextRef.current !== headerSearchText) {
+      setDraftText(headerSearchText)
+      prevHeaderTextRef.current = headerSearchText
+    }
+  }, [headerSearchText])
 
-    return (
-      <HStack alignItems="center" flex={1} pl={convergenceHook.isLarge ? "$48" : 0} space="sm">
-        <Box flex={1} minWidth={0} maxWidth={convergenceHook.isLarge ? 700 : undefined}>
-          <SearchInputField
-            value={draftText}
-            onChangeText={(text) => {
-              setDraftText(text)
-              libraryHook.setHeaderSearchText(text)
-            }}
-            onSubmit={(text) => {
-              // Apply completion at search time to avoid interfering with IME
-              const withParam = libraryHook.completeSearchParameter(text)
-              const withOperator = libraryHook.completeOperator(withParam)
-              libraryHook.setHeaderSearchText(withOperator)
-              libraryHook.onSearch(withOperator)
-            }}
-            suggestions={libraryHook.getSearchSuggestions()}
-            placeholderTx={
-              selectedLibrary?.ftsEnabled
-                ? "libraryScreen.searchPlaceholderFts"
-                : "libraryScreen.searchPlaceholder"
-            }
-            size="md"
-            width="$full"
-            testID="library-search-input"
-            savedSearches={selectedLibrary?.savedSearches?.slice() ?? []}
-            onSaveSearch={(text) => {
-              modal.openModal("SaveSearchModal", { initialName: text })
-            }}
-            showSaveLabel={convergenceHook.isLarge}
-            onLoadSearch={(entry) => {
-              void libraryHook.applySavedSearch(entry)
-            }}
-            recentSearches={settingStore.recentSearches.slice()}
-          />
-        </Box>
-        <VirtualLibraryButton
-          virtualLibraries={selectedLibrary?.virtualLibraries?.slice() ?? []}
-          selectedVl={selectedLibrary?.searchSetting?.vl}
+  return (
+    <HStack alignItems="center" flex={1} pl={isLarge ? "$48" : 0} space="sm">
+      <Box flex={1} minWidth={0} maxWidth={isLarge ? 700 : undefined}>
+        <SearchInputField
+          value={draftText}
+          // 入力中はヘッダーのローカル state だけを更新する。1文字ごとに LibraryScreen
+          // （一覧・サムネイル・navigation options）を再レンダーさせないため、
+          // 親へは検索確定（onSubmit）まで伝えない。
+          onChangeText={setDraftText}
+          onSubmit={(text) => {
+            // Apply completion at search time to avoid interfering with IME
+            const withParam = completeSearchParameter(text)
+            const withOperator = completeOperator(withParam)
+            setHeaderSearchText(withOperator)
+            void onSearch(withOperator)
+          }}
+          suggestions={searchSuggestions}
+          placeholderTx={
+            selectedLibrary?.ftsEnabled
+              ? "libraryScreen.searchPlaceholderFts"
+              : "libraryScreen.searchPlaceholder"
+          }
+          size="md"
+          width="$full"
+          testID="library-search-input"
           savedSearches={selectedLibrary?.savedSearches?.slice() ?? []}
-          onSelect={(name) => {
-            void onSelectVirtualLibrary(name)
+          onSaveSearch={(text) => {
+            modal.openModal("SaveSearchModal", { initialName: text })
           }}
-          onSelectSavedSearch={(entry) => {
-            void libraryHook.applySavedSearch(entry)
+          showSaveLabel={isLarge}
+          onLoadSearch={(entry) => {
+            void applySavedSearch(entry)
           }}
-          onManageSavedSearches={() => {
-            modal.openModal("SavedSearchManagerModal", {})
-          }}
-          isLargeScreen={convergenceHook.isLarge}
+          recentSearches={settingStore.recentSearches.slice()}
         />
-        <SortMenu
-          selectedSort={selectedLibrary?.searchSetting?.sort ?? undefined}
-          selectedSortOrder={selectedLibrary?.searchSetting?.sortOrder ?? undefined}
-          field={selectedLibrary?.sortField}
-          onSortChange={onSort}
-          isLargeScreen={convergenceHook.isLarge}
-        />
-      </HStack>
-    )
-  },
-)
+      </Box>
+      <VirtualLibraryButton
+        virtualLibraries={selectedLibrary?.virtualLibraries?.slice() ?? []}
+        selectedVl={selectedLibrary?.searchSetting?.vl}
+        savedSearches={selectedLibrary?.savedSearches?.slice() ?? []}
+        onSelect={(name) => {
+          void onSelectVirtualLibrary(name)
+        }}
+        onSelectSavedSearch={(entry) => {
+          void applySavedSearch(entry)
+        }}
+        onManageSavedSearches={() => {
+          modal.openModal("SavedSearchManagerModal", {})
+        }}
+        isLargeScreen={isLarge}
+      />
+      <SortMenu
+        selectedSort={selectedLibrary?.searchSetting?.sort ?? undefined}
+        selectedSortOrder={selectedLibrary?.searchSetting?.sortOrder ?? undefined}
+        field={selectedLibrary?.sortField}
+        onSortChange={onSort}
+        isLargeScreen={isLarge}
+      />
+    </HStack>
+  )
+})
 
 export const LibraryScreen: FC = observer(() => {
   const { calibreRootStore, settingStore } = useStores()
@@ -187,18 +196,31 @@ export const LibraryScreen: FC = observer(() => {
     settingStore.getLibraryViewMode(convergenceHook.isLarge),
     canUseTableMode,
   )
-  const handleToggleViewMode = () => {
+  const handleToggleViewMode = useCallback(() => {
     settingStore.setLibraryViewMode(
       getNextLibraryViewMode(viewMode, canUseTableMode),
       convergenceHook.isLarge,
     )
-  }
+  }, [canUseTableMode, convergenceHook.isLarge, settingStore, viewMode])
 
   const openViewerHook = useOpenViewer()
   const deleteBookHook = useDeleteBook()
   const downloadBookHook = useDownloadBook()
   const bulkDownloadHook = useBulkDownloadBooks()
   const libraryHook = useLibrary()
+  // ヘッダーには hook オブジェクト丸ごとではなく、安定した値・関数だけを渡す。
+  // libraryHook の identity が変わるたびに navigation.setOptions が走るのを避けるため。
+  const {
+    applySavedSearch,
+    completeOperator,
+    completeSearchParameter,
+    headerSearchText,
+    onSearch,
+    onSelectVirtualLibrary,
+    onSort,
+    setHeaderSearchText,
+  } = libraryHook
+  const searchSuggestions = libraryHook.getSearchSuggestions()
   useDesktopSetupModals()
   const listRef = useRef<React.ElementRef<typeof FlatList>>(null)
   const [authStateVersion, setAuthStateVersion] = useState(() => api.getAuthStateVersion())
@@ -233,26 +255,30 @@ export const LibraryScreen: FC = observer(() => {
     [selectedLibrary],
   )
   const storedTableColumnWidths = settingStore.getLibraryTableColumnWidths()
-  const tableColumnWidths: LibraryTableColumnWidths = {
-    title: clampColumnWidth(
-      storedTableColumnWidths.title ?? DEFAULT_LIBRARY_TABLE_COLUMN_WIDTHS.title,
-    ),
-    authors: clampColumnWidth(
-      storedTableColumnWidths.authors ?? DEFAULT_LIBRARY_TABLE_COLUMN_WIDTHS.authors,
-    ),
-    seriesName: clampColumnWidth(
-      storedTableColumnWidths.seriesName ?? DEFAULT_LIBRARY_TABLE_COLUMN_WIDTHS.seriesName,
-    ),
-    seriesIndex: clampColumnWidth(
-      storedTableColumnWidths.seriesIndex ?? DEFAULT_LIBRARY_TABLE_COLUMN_WIDTHS.seriesIndex,
-    ),
-    tags: clampColumnWidth(
-      storedTableColumnWidths.tags ?? DEFAULT_LIBRARY_TABLE_COLUMN_WIDTHS.tags,
-    ),
-    publisher: clampColumnWidth(
-      storedTableColumnWidths.publisher ?? DEFAULT_LIBRARY_TABLE_COLUMN_WIDTHS.publisher,
-    ),
-  }
+  // 行（memo）へ渡すため、内容が変わらない限り同じオブジェクトを保つ。
+  const tableColumnWidths = useMemo<LibraryTableColumnWidths>(
+    () => ({
+      title: clampColumnWidth(
+        storedTableColumnWidths.title ?? DEFAULT_LIBRARY_TABLE_COLUMN_WIDTHS.title,
+      ),
+      authors: clampColumnWidth(
+        storedTableColumnWidths.authors ?? DEFAULT_LIBRARY_TABLE_COLUMN_WIDTHS.authors,
+      ),
+      seriesName: clampColumnWidth(
+        storedTableColumnWidths.seriesName ?? DEFAULT_LIBRARY_TABLE_COLUMN_WIDTHS.seriesName,
+      ),
+      seriesIndex: clampColumnWidth(
+        storedTableColumnWidths.seriesIndex ?? DEFAULT_LIBRARY_TABLE_COLUMN_WIDTHS.seriesIndex,
+      ),
+      tags: clampColumnWidth(
+        storedTableColumnWidths.tags ?? DEFAULT_LIBRARY_TABLE_COLUMN_WIDTHS.tags,
+      ),
+      publisher: clampColumnWidth(
+        storedTableColumnWidths.publisher ?? DEFAULT_LIBRARY_TABLE_COLUMN_WIDTHS.publisher,
+      ),
+    }),
+    [storedTableColumnWidths],
+  )
   const handleColumnResize = useCallback(
     (column: LibraryTableColumnKey, width: number) => {
       settingStore.setLibraryTableColumnWidth(column, width)
@@ -338,18 +364,33 @@ export const LibraryScreen: FC = observer(() => {
     return map
   }, [calibreRootStore.readingHistories, selectedLibrary?.id])
 
-  const thumbnailSourceById = buildThumbnailSourceCache({
-    authStateVersion,
-    bookList,
-    getAuthHeaders: (url) => api.getAuthHeaders(url),
-    getBookThumbnailUrl: (bookId, libraryId) => {
-      const thumbnailUrl = api.getBookThumbnailUrl(bookId, libraryId)
-      const revision = calibreRootStore.getBookThumbnailRevision(libraryId, bookId)
-      return `${thumbnailUrl}&rev=${revision}`
-    },
-    libraryId: selectedLibrary?.id ?? "",
-    previousCache: thumbnailSourceCacheRef.current,
-  })
+  // サムネイル URL は表示中の全冊分の文字列連結を含むため、画面が再レンダーされるたびに
+  // 作り直さない。ID と改訂番号をキーにして、中身が変わったときだけ再構築する。
+  const thumbnailCacheKey = bookList
+    .map((book) => {
+      const libraryId = selectedLibrary?.id ?? ""
+      return `${book.id}:${calibreRootStore.getBookThumbnailRevision(libraryId, book.id)}`
+    })
+    .join(",")
+
+  // bookList の内容は thumbnailCacheKey（ID + 改訂番号）で検証しているため依存に含めない。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: bookList の内容は thumbnailCacheKey（ID + 改訂番号）で検証している
+  const thumbnailSourceById = useMemo(
+    () =>
+      buildThumbnailSourceCache({
+        authStateVersion,
+        bookList,
+        getAuthHeaders: (url) => api.getAuthHeaders(url),
+        getBookThumbnailUrl: (bookId, libraryId) => {
+          const thumbnailUrl = api.getBookThumbnailUrl(bookId, libraryId)
+          const revision = calibreRootStore.getBookThumbnailRevision(libraryId, bookId)
+          return `${thumbnailUrl}&rev=${revision}`
+        },
+        libraryId: selectedLibrary?.id ?? "",
+        previousCache: thumbnailSourceCacheRef.current,
+      }),
+    [authStateVersion, calibreRootStore, selectedLibrary?.id, thumbnailCacheKey],
+  )
 
   useEffect(() => {
     thumbnailSourceCacheRef.current = thumbnailSourceById
@@ -362,7 +403,7 @@ export const LibraryScreen: FC = observer(() => {
       return true
     }
     return false
-  }, [libraryHook, selectedLibrary?.searchSetting?.query])
+  }, [libraryHook.onSearch, selectedLibrary?.searchSetting?.query])
 
   // ハードウェア戻るボタン（Android）でもアプリ内の戻るボタンと同じく検索クリアを行う。
   // GO_BACK のみ対象にし、ログアウト等の navigate による画面遷移は阻害しない。
@@ -376,13 +417,16 @@ export const LibraryScreen: FC = observer(() => {
     return unsubscribe
   }, [navigation, handleBackPress])
 
-  const libraryActions = (
-    <LibraryActions
-      viewMode={viewMode}
-      onToggleViewMode={handleToggleViewMode}
-      onUploadFile={libraryHook.onUploadFile}
-      navigation={navigation}
-    />
+  const libraryActions = useMemo(
+    () => (
+      <LibraryActions
+        viewMode={viewMode}
+        onToggleViewMode={handleToggleViewMode}
+        onUploadFile={libraryHook.onUploadFile}
+        navigation={navigation}
+      />
+    ),
+    [handleToggleViewMode, libraryHook.onUploadFile, navigation, viewMode],
   )
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: navigation.setOptions is stable; navigation prop is not a dep in React Navigation patterns
@@ -419,12 +463,20 @@ export const LibraryScreen: FC = observer(() => {
           },
       headerTitle: () => (
         <LibrarySearchHeader
-          convergenceHook={convergenceHook}
-          libraryHook={libraryHook}
+          // ライブラリ切替時は draft を新しい検索条件へリセットする
+          key={selectedLibrary?.id ?? "none"}
+          isLarge={convergenceHook.isLarge}
           selectedLibrary={selectedLibrary}
           settingStore={settingStore}
-          onSort={libraryHook.onSort}
-          onSelectVirtualLibrary={libraryHook.onSelectVirtualLibrary}
+          headerSearchText={headerSearchText}
+          searchSuggestions={searchSuggestions}
+          onSearch={onSearch}
+          onSort={onSort}
+          onSelectVirtualLibrary={onSelectVirtualLibrary}
+          applySavedSearch={applySavedSearch}
+          completeSearchParameter={completeSearchParameter}
+          completeOperator={completeOperator}
+          setHeaderSearchText={setHeaderSearchText}
         />
       ),
       headerRight: convergenceHook.isLarge
@@ -433,262 +485,240 @@ export const LibraryScreen: FC = observer(() => {
           }
         : undefined,
     })
-  }, [convergenceHook.isLarge, libraryHook, libraryActions, navigation, selectedLibrary, viewMode])
+  }, [
+    applySavedSearch,
+    completeOperator,
+    completeSearchParameter,
+    convergenceHook.isLarge,
+    handleBackPress,
+    headerSearchText,
+    libraryActions,
+    modal,
+    navigation,
+    onSearch,
+    onSelectVirtualLibrary,
+    onSort,
+    searchSuggestions,
+    selectedLibrary,
+    setHeaderSearchText,
+    settingStore,
+    viewMode,
+  ])
+
+  // 表示中のリストが検索結果の更新で古くなっている場合、books に存在しない ID を
+  // selectedBook に設定すると MST の参照解決で落ちる。再取得してから再試行する。
+  const selectBookForAction = useLatestCallback(async (bookId: number) => {
+    const library = calibreRootStore.selectedLibrary
+    if (!library) return false
+    if (library.setBook(bookId)) return true
+
+    await calibreRootStore.searchLibrary(settingStore.booksPerPage)
+    return calibreRootStore.selectedLibrary?.setBook(bookId) ?? false
+  })
+
+  const handleBookMetadataSearch = useCallback(
+    async (query: string) => {
+      libraryHook.setHeaderSearchText(query)
+      await libraryHook.onSearch(query)
+    },
+    [libraryHook.onSearch, libraryHook.setHeaderSearchText],
+  )
+
+  // 行（memo）へ渡す操作は useLatestCallback で参照を固定する。
+  // 毎レンダー新しい関数を渡すと、選択のたびに全行が再レンダーされる。
+  const openBookForRow = useLatestCallback(async (bookId: number) => {
+    if (!(await selectBookForAction(bookId))) return
+    await openViewerHook.execute(modal)
+  })
+
+  const downloadBookForRow = useLatestCallback(async (bookId: number) => {
+    if (!(await selectBookForAction(bookId))) return
+    await downloadBookHook.execute(modal)
+  })
+
+  const convertBookForRow = useLatestCallback(async (bookId: number, imageUrl: string) => {
+    if (!(await selectBookForAction(bookId))) return
+    const book = calibreRootStore.selectedLibrary?.selectedBook
+    if (!book?.metaData?.formats?.length) {
+      return
+    }
+    modal.openModal("BookConvertModal", { imageUrl })
+  })
+
+  const editBookForRow = useLatestCallback(
+    async (bookId: number, imageUrl: string, imageHeaders: Record<string, string> | undefined) => {
+      if (!(await selectBookForAction(bookId))) return
+      if (convergenceHook.isLarge) {
+        modal.openModal("BookEditModal", { imageUrl, imageHeaders })
+      } else {
+        navigation.navigate("BookEdit", { imageUrl, imageHeaders })
+      }
+    },
+  )
+
+  const runCoverOcrForRow = useLatestCallback(async (bookId: number, ocrImageUrl: string) => {
+    if (!(await selectBookForAction(bookId))) return
+    if (convergenceHook.isLarge) {
+      modal.openModal("BookOcrReviewModal", { imageUrl: ocrImageUrl })
+      return
+    }
+
+    navigation.navigate("BookOcrReview", { imageUrl: ocrImageUrl })
+  })
+
+  const openBookDetailForRow = useLatestCallback(async (bookId: number, imageUrl: string) => {
+    if (!(await selectBookForAction(bookId))) return
+    if (convergenceHook.isLarge) {
+      const selectedBook = calibreRootStore.selectedLibrary?.selectedBook
+      modal.openModal("BookDetailModal", {
+        imageUrl,
+        onLinkPress: (query: string) => {
+          libraryHook.onSearch(query)
+        },
+        onEditWithMihiraki:
+          selectedBook && canEditWithMihiraki(selectedBook.metaData?.formats ?? [])
+            ? () =>
+                openMihirakiEdit({
+                  modal,
+                  libraryId: calibreRootStore.selectedLibrary!.id,
+                  bookId: selectedBook.id,
+                  formats: selectedBook.metaData?.formats ?? [],
+                  bookTitle: selectedBook.metaData?.title ?? "",
+                })
+            : undefined,
+      })
+    } else {
+      navigation.navigate("BookDetail", {
+        imageUrl,
+        onLinkPress: (query) => {
+          libraryHook.onSearch(query)
+        },
+        onNavigateToBookOcr: ({ imageUrl: nextImageUrl }) => {
+          if (convergenceHook.isLarge) {
+            modal.openModal("BookOcrReviewModal", {
+              imageUrl: nextImageUrl,
+            })
+            return
+          }
+
+          navigation.navigate("BookOcrReview", {
+            imageUrl: nextImageUrl,
+          })
+        },
+      })
+    }
+  })
+
+  const deleteBookForRow = useLatestCallback(async (bookId: number) => {
+    if (!(await selectBookForAction(bookId))) return
+    await deleteBookHook.execute(modal)
+  })
+
+  const clearBookCacheForRow = useLatestCallback((bookId: number) => {
+    modal.openModal("ConfirmModal", {
+      titleTx: "modal.cacheClearConfirmModal.title",
+      messageTx: "modal.cacheClearConfirmModal.message",
+      onOKPress: async () => {
+        try {
+          const libraryId = calibreRootStore.selectedLibrary?.id
+          if (!libraryId) return
+          const targetReadingHistories = calibreRootStore.readingHistories.filter((history) => {
+            return history.libraryId === libraryId && history.bookId === bookId
+          })
+
+          const cachedPathList = targetReadingHistories.flatMap((history) => history.cachedPath)
+          calibreRootStore.removeReadingHistoriesByBook(libraryId, bookId)
+
+          await deleteCachedBookImages(cachedPathList)
+        } catch (e) {
+          modal.closeModal("ConfirmModal")
+          modal.openModal("ErrorModal", {
+            titleTx: "common.error",
+            message: e instanceof Error ? e.message : String(e),
+          })
+        }
+      },
+    })
+  })
+
+  const rowActions = useMemo<LibraryBookRowActions>(
+    () => ({
+      openBook: openBookForRow,
+      downloadBook: downloadBookForRow,
+      convertBook: convertBookForRow,
+      editBook: editBookForRow,
+      runCoverOcr: runCoverOcrForRow,
+      openBookDetail: openBookDetailForRow,
+      deleteBook: deleteBookForRow,
+      clearBookCache: clearBookCacheForRow,
+    }),
+    [
+      clearBookCacheForRow,
+      convertBookForRow,
+      deleteBookForRow,
+      downloadBookForRow,
+      editBookForRow,
+      openBookDetailForRow,
+      openBookForRow,
+      runCoverOcrForRow,
+    ],
+  )
 
   const renderItem = useCallback(
     ({ item }: { item: Book }) => {
-      const hasReadingHistory = cachedBookIds.has(item.id)
-      const readingProgress = readingProgressById.get(item.id) ?? null
+      const libraryId = selectedLibrary!.id
       const isSelected = libraryHook.isBookSelected(item.id)
-      const showSingleSelectionDetails = isSelected && libraryHook.selectedBookIds.size === 1
-      const readStatus = calibreRootStore.getReadingStatus(selectedLibrary!.id, item.id)
 
-      const thumbnailUri = api.getBookThumbnailUrl(item.id, selectedLibrary!.id)
+      const thumbnailUri = api.getBookThumbnailUrl(item.id, libraryId)
       const imageSource = thumbnailSourceById.get(item.id)?.source ?? {
         uri: thumbnailUri,
         headers: api.getAuthHeaders(thumbnailUri),
       }
-      const imageUrl = imageSource.uri
-      const ocrImageUrl = api.getBookThumbnailUrl(item.id, selectedLibrary!.id, "1200x1600")
-      // 表示中のリストが検索結果の更新で古くなっている場合、books に存在しない ID を
-      // selectedBook に設定すると MST の参照解決で落ちる。再取得してから再試行する。
-      const selectBookForAction = async (bookId: number) => {
-        const library = calibreRootStore.selectedLibrary
-        if (!library) return false
-        if (library.setBook(bookId)) return true
-
-        await calibreRootStore.searchLibrary(settingStore.booksPerPage)
-        return calibreRootStore.selectedLibrary?.setBook(bookId) ?? false
-      }
-      const handleBookMetadataSearch = async (query: string) => {
-        libraryHook.setHeaderSearchText(query)
-        await libraryHook.onSearch(query)
-      }
-
-      const onOpenBook = async () => {
-        if (!(await selectBookForAction(item.id))) return
-        await openViewerHook.execute(modal)
-      }
-
-      const onDownloadBook = async () => {
-        if (!(await selectBookForAction(item.id))) return
-        await downloadBookHook.execute(modal)
-      }
-
-      const onConvertBook = async () => {
-        if (!(await selectBookForAction(item.id))) return
-        const book = calibreRootStore.selectedLibrary?.selectedBook
-        if (!book?.metaData?.formats?.length) {
-          return
-        }
-        modal.openModal("BookConvertModal", { imageUrl })
-      }
-
-      const onEditBook = async () => {
-        if (!(await selectBookForAction(item.id))) return
-        if (convergenceHook.isLarge) {
-          modal.openModal("BookEditModal", {
-            imageUrl: imageUrl,
-            imageHeaders: imageSource.headers,
-          })
-        } else {
-          navigation.navigate("BookEdit", {
-            imageUrl: imageUrl,
-            imageHeaders: imageSource.headers,
-          })
-        }
-      }
-
-      const onRunCoverOcr = async () => {
-        if (!(await selectBookForAction(item.id))) return
-        if (convergenceHook.isLarge) {
-          modal.openModal("BookOcrReviewModal", {
-            imageUrl: ocrImageUrl,
-          })
-          return
-        }
-
-        navigation.navigate("BookOcrReview", {
-          imageUrl: ocrImageUrl,
-        })
-      }
-
-      const onOpenBookDetail = async () => {
-        if (!(await selectBookForAction(item.id))) return
-        if (convergenceHook.isLarge) {
-          const selectedBook = calibreRootStore.selectedLibrary?.selectedBook
-          modal.openModal("BookDetailModal", {
-            imageUrl: imageUrl,
-            onLinkPress: (query) => {
-              libraryHook.onSearch(query)
-            },
-            onEditWithMihiraki:
-              selectedBook && canEditWithMihiraki(selectedBook.metaData?.formats ?? [])
-                ? () =>
-                    openMihirakiEdit({
-                      modal,
-                      libraryId: calibreRootStore.selectedLibrary!.id,
-                      bookId: selectedBook.id,
-                      formats: selectedBook.metaData?.formats ?? [],
-                      bookTitle: selectedBook.metaData?.title ?? "",
-                    })
-                : undefined,
-          })
-        } else {
-          navigation.navigate("BookDetail", {
-            imageUrl: imageUrl,
-            onLinkPress: (query) => {
-              libraryHook.onSearch(query)
-            },
-            onNavigateToBookOcr: ({ imageUrl: nextImageUrl }) => {
-              if (convergenceHook.isLarge) {
-                modal.openModal("BookOcrReviewModal", {
-                  imageUrl: nextImageUrl,
-                })
-                return
-              }
-
-              navigation.navigate("BookOcrReview", {
-                imageUrl: nextImageUrl,
-              })
-            },
-          })
-        }
-      }
-
-      const onDeleteBook = async () => {
-        if (!(await selectBookForAction(item.id))) return
-        await deleteBookHook.execute(modal)
-      }
-
-      const onClearBookCache = () => {
-        modal.openModal("ConfirmModal", {
-          titleTx: "modal.cacheClearConfirmModal.title",
-          messageTx: "modal.cacheClearConfirmModal.message",
-          onOKPress: async () => {
-            try {
-              const targetReadingHistories = calibreRootStore.readingHistories.filter((history) => {
-                return history.libraryId === selectedLibrary!.id && history.bookId === item.id
-              })
-
-              const cachedPathList = targetReadingHistories.flatMap((history) => history.cachedPath)
-              calibreRootStore.removeReadingHistoriesByBook(selectedLibrary!.id, item.id)
-
-              await deleteCachedBookImages(cachedPathList)
-            } catch (e) {
-              modal.closeModal("ConfirmModal")
-              modal.openModal("ErrorModal", {
-                titleTx: "common.error",
-                message: e instanceof Error ? e.message : String(e),
-              })
-            }
-          },
-        })
-      }
-
-      const detailMenuProps = {
-        onOpenBook: onOpenBook,
-        onDownloadBook: onDownloadBook,
-        onOpenBookDetail: onOpenBookDetail,
-        onConvertBook: onConvertBook,
-        onEditBook: onEditBook,
-        onRunCoverOcr: onRunCoverOcr,
-        onDeleteBook: onDeleteBook,
-      }
-
-      if (viewMode === "list") {
-        return (
-          <BookListItem
-            book={item}
-            source={imageSource}
-            readStatus={readStatus}
-            readingProgress={readingProgress ?? undefined}
-            isCached={hasReadingHistory}
-            isSelected={isSelected}
-            onPress={() => libraryHook.handleBookPress(item.id)}
-            onLongPress={() => libraryHook.enterMultiSelection(item.id)}
-            onAuthorPress={
-              libraryHook.isSelectionMode
-                ? undefined
-                : (author) => {
-                    void handleBookMetadataSearch(buildTagQuery("authors", author))
-                  }
-            }
-            detailMenuProps={detailMenuProps}
-            showSelectionActions={showSingleSelectionDetails}
-          />
-        )
-      }
-
-      if (viewMode === "table") {
-        return (
-          <LibraryTableItem
-            book={item}
-            source={imageSource}
-            libraryId={selectedLibrary!.id}
-            isSelected={isSelected}
-            columnWidths={tableColumnWidths}
-            columnVisibility={tableColumnVisibility}
-            showSelectionActions={showSingleSelectionDetails}
-            detailMenuProps={detailMenuProps}
-            fieldMetadataList={selectedLibrary!.fieldMetadataList}
-            customColumns={customColumns}
-            onPress={() => libraryHook.handleBookPress(item.id)}
-            onLongPress={() => {
-              libraryHook.enterMultiSelection(item.id)
-            }}
-          />
-        )
-      }
 
       return (
-        <BookImageItem
+        <LibraryBookRow
+          book={item}
+          viewMode={viewMode}
+          libraryId={libraryId}
+          isSelected={isSelected}
+          showSelectionDetails={isSelected && libraryHook.selectedBookIds.size === 1}
           source={imageSource}
+          readStatus={calibreRootStore.getReadingStatus(libraryId, item.id)}
+          readingProgress={readingProgressById.get(item.id) ?? null}
+          isCached={cachedBookIds.has(item.id)}
+          isSelectionMode={libraryHook.isSelectionMode}
           coverWidth={coverSize.width}
           coverHeight={coverSize.height}
-          showCachedIcon={hasReadingHistory}
-          onCachedIconPress={onClearBookCache}
-          readingProgress={readingProgress}
-          readStatus={readStatus}
-          onPress={async () => {
-            libraryHook.handleBookPress(item.id)
-          }}
-          onLongPress={() => libraryHook.enterMultiSelection(item.id)}
-          onOpenBookDetail={onOpenBookDetail}
-          hoverSearchMetadata={{
-            authors: [...item.metaData!.authors],
-            series: item.metaData!.series,
-            tags: [...item.metaData!.tags],
-            formats: [...item.metaData!.formats],
-          }}
-          onHoverSearchPress={(query) => {
-            void handleBookMetadataSearch(query)
-          }}
-          detailMenuProps={detailMenuProps}
-          selected={isSelected}
-          showSelectionDetails={showSingleSelectionDetails}
+          columnWidths={tableColumnWidths}
+          columnVisibility={tableColumnVisibility}
+          fieldMetadataList={selectedLibrary?.fieldMetadataList}
+          customColumns={customColumns}
+          onBookPress={libraryHook.handleBookPress}
+          onBookLongPress={libraryHook.enterMultiSelection}
+          onMetadataSearch={handleBookMetadataSearch}
+          actions={rowActions}
         />
       )
     },
     [
-      selectedLibrary,
-      openViewerHook,
-      deleteBookHook,
-      downloadBookHook,
-      libraryHook,
-      convergenceHook,
-      modal,
-      navigation,
       cachedBookIds,
+      calibreRootStore,
+      coverSize.height,
+      coverSize.width,
+      customColumns,
+      handleBookMetadataSearch,
+      libraryHook.enterMultiSelection,
+      libraryHook.handleBookPress,
+      libraryHook.isBookSelected,
+      libraryHook.isSelectionMode,
+      libraryHook.selectedBookIds,
       readingProgressById,
+      rowActions,
+      selectedLibrary,
+      tableColumnVisibility,
+      tableColumnWidths,
       thumbnailSourceById,
       viewMode,
-      coverSize,
-      calibreRootStore,
-      settingStore,
-      tableColumnWidths,
-      tableColumnVisibility,
-      customColumns,
     ],
   )
 
@@ -884,16 +914,6 @@ export const LibraryScreen: FC = observer(() => {
           handleListScroll={handleListScroll}
           restoreScrollOffset={restoreScrollOffset}
           onEndReached={async () => {
-            // TEMP DIAGNOSTIC: Track onEndReached calls
-            console.log(
-              JSON.stringify({
-                tag: "LibraryScreen-onEndReached",
-                isFetchingMore: calibreRootStore.isFetchingMore,
-                totalNum: calibreRootStore.selectedLibrary?.searchSetting?.totalNum,
-                offset: calibreRootStore.selectedLibrary?.searchSetting?.offset,
-                bookListLength: bookList.length,
-              }),
-            )
             if (calibreRootStore.isFetchingMore) return
             await calibreRootStore.searchMoreLibrary()
           }}

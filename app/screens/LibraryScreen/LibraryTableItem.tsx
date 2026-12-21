@@ -112,7 +112,7 @@ type LibraryTableDraft = {
   tags: string[]
 }
 
-type CustomColumn = {
+export type CustomColumn = {
   key: string
   label: string
   datatype: string

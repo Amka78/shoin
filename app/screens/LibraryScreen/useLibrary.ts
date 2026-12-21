@@ -7,13 +7,15 @@ import { logger } from "@/utils/logger"
 import { perfLog, perfNow } from "@/utils/perf"
 import type { DocumentPickerAsset } from "expo-document-picker"
 import { reaction } from "mobx"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 export type LibraryViewStyle = "gridView" | "viewList"
 export type LibrarySelectionMode = "none" | "single" | "multi"
 
 // タグブラウザ（LeftSideMenu）の再取得デバウンス幅。
 // 編集は blur/Enter で頻発するため、最後の編集からこの時間経過後に1回だけ全件再取得する。
 const TAG_BROWSER_REFRESH_DEBOUNCE_MS = 2500
+
+const EMPTY_STRING_ARRAY: string[] = []
 
 /**
  * 選択したファイルを Calibre へアップロードする。fetch 層の例外
@@ -65,7 +67,7 @@ export function useLibrary() {
 
   const isSelectionMode = selectionMode === "multi"
 
-  const handleBookPress = (bookId: number) => {
+  const handleBookPress = useCallback((bookId: number) => {
     setSelectionState((prev) => {
       if (prev.mode === "multi") {
         const nextIds = new Set(prev.selectedBookIds)
@@ -94,9 +96,9 @@ export function useLibrary() {
         selectedBookIds: new Set([bookId]),
       }
     })
-  }
+  }, [])
 
-  const enterMultiSelection = (bookId: number) => {
+  const enterMultiSelection = useCallback((bookId: number) => {
     setSelectionState((prev) => {
       const nextIds = new Set(prev.selectedBookIds)
       nextIds.add(bookId)
@@ -106,9 +108,9 @@ export function useLibrary() {
         selectedBookIds: nextIds,
       }
     })
-  }
+  }, [])
 
-  const toggleBookSelection = (bookId: number) => {
+  const toggleBookSelection = useCallback((bookId: number) => {
     setSelectionState((prev) => {
       const next = new Set(prev.selectedBookIds)
       if (next.has(bookId)) {
@@ -123,13 +125,16 @@ export function useLibrary() {
         selectedBookIds: next,
       }
     })
-  }
+  }, [])
 
-  const areAllBooksSelected = (bookIds: number[]) => {
-    return bookIds.length > 0 && bookIds.every((bookId) => selectedBookIds.has(bookId))
-  }
+  const areAllBooksSelected = useCallback(
+    (bookIds: number[]) => {
+      return bookIds.length > 0 && bookIds.every((bookId) => selectedBookIds.has(bookId))
+    },
+    [selectedBookIds],
+  )
 
-  const toggleBooksSelection = (bookIds: number[]) => {
+  const toggleBooksSelection = useCallback((bookIds: number[]) => {
     if (bookIds.length === 0) {
       return
     }
@@ -151,7 +156,7 @@ export function useLibrary() {
         selectedBookIds: next,
       }
     })
-  }
+  }, [])
 
   const clearSelection = useCallback(() => {
     setSelectionState({
@@ -160,7 +165,10 @@ export function useLibrary() {
     })
   }, [])
 
-  const isBookSelected = (bookId: number) => selectedBookIds.has(bookId)
+  const isBookSelected = useCallback(
+    (bookId: number) => selectedBookIds.has(bookId),
+    [selectedBookIds],
+  )
 
   const selectedBooks = !selectedLibrary
     ? ([] as Book[])
@@ -168,15 +176,20 @@ export function useLibrary() {
         .map((id) => selectedLibrary.books.get(id.toString()))
         .filter(Boolean) as Book[])
 
-  const searchParameterCandidates = !selectedLibrary
-    ? ([] as string[])
-    : Array.from(
-        new Set(
-          Array.from(selectedLibrary.fieldMetadataList.values())
-            .flatMap((metadata) => metadata.searchTerms.slice())
-            .filter((term) => term && term !== "all"),
-        ),
-      )
+  // 補完候補はフィールド数×4 本に膨らむため、入力のたびに作り直さない。
+  // fieldMetadataList は MST map を in-place で更新するので、件数の変化を依存に含める。
+  const fieldMetadataCount = selectedLibrary?.fieldMetadataList.size ?? 0
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fieldMetadataList は MST map を in-place で更新するため、件数の変化を依存に含める必要がある
+  const searchParameterCandidates = useMemo(() => {
+    if (!selectedLibrary) return EMPTY_STRING_ARRAY
+    return Array.from(
+      new Set(
+        Array.from(selectedLibrary.fieldMetadataList.values())
+          .flatMap((metadata) => metadata.searchTerms.slice())
+          .filter((term) => term && term !== "all"),
+      ),
+    )
+  }, [selectedLibrary, fieldMetadataCount])
 
   /**
    * Returns autocomplete suggestions for the current search input.
@@ -186,42 +199,46 @@ export function useLibrary() {
    * 2. Then shows boolean operators (e.g., "AND", "OR", "NOT")
    * 3. Finally shows metadata with operators (e.g., "title:=", "title:~", "title:!=", "title:!~")
    */
-  const getSearchSuggestions = (): string[] => {
-    const metadataNames = searchParameterCandidates
+  const searchSuggestions = useMemo(() => {
     const operators = [":=", ":~", ":!=", ":!~"]
     const fieldWithOperators = searchParameterCandidates.flatMap((f) =>
       operators.map((op) => `${f}${op}`),
     )
-    return [...metadataNames, "AND", "OR", "NOT", ...fieldWithOperators]
-  }
+    return [...searchParameterCandidates, "AND", "OR", "NOT", ...fieldWithOperators]
+  }, [searchParameterCandidates])
 
-  const completeSearchParameter = (text: string) => {
-    const lastSpaceIndex = text.lastIndexOf(" ")
-    const prefixText = lastSpaceIndex >= 0 ? text.slice(0, lastSpaceIndex + 1) : ""
-    const token = lastSpaceIndex >= 0 ? text.slice(lastSpaceIndex + 1) : text
+  const getSearchSuggestions = useCallback(() => searchSuggestions, [searchSuggestions])
 
-    if (!token.endsWith(":")) {
-      return text
-    }
+  const completeSearchParameter = useCallback(
+    (text: string) => {
+      const lastSpaceIndex = text.lastIndexOf(" ")
+      const prefixText = lastSpaceIndex >= 0 ? text.slice(0, lastSpaceIndex + 1) : ""
+      const token = lastSpaceIndex >= 0 ? text.slice(lastSpaceIndex + 1) : text
 
-    const rawParameter = token.slice(0, -1).toLowerCase()
-    if (!rawParameter) {
-      return text
-    }
+      if (!token.endsWith(":")) {
+        return text
+      }
 
-    const matches = searchParameterCandidates.filter((candidate) => {
-      return candidate.toLowerCase().startsWith(rawParameter)
-    })
+      const rawParameter = token.slice(0, -1).toLowerCase()
+      if (!rawParameter) {
+        return text
+      }
 
-    if (matches.length !== 1) {
-      return text
-    }
+      const matches = searchParameterCandidates.filter((candidate) => {
+        return candidate.toLowerCase().startsWith(rawParameter)
+      })
 
-    // Return the metadata name with colon only, let user choose operator from suggestions
-    return `${prefixText}${matches[0]}:`
-  }
+      if (matches.length !== 1) {
+        return text
+      }
 
-  const completeOperator = (text: string) => {
+      // Return the metadata name with colon only, let user choose operator from suggestions
+      return `${prefixText}${matches[0]}:`
+    },
+    [searchParameterCandidates],
+  )
+
+  const completeOperator = useCallback((text: string) => {
     const lastSpaceIndex = text.lastIndexOf(" ")
     const prefixText = lastSpaceIndex >= 0 ? text.slice(0, lastSpaceIndex + 1) : ""
     const token = lastSpaceIndex >= 0 ? text.slice(lastSpaceIndex + 1) : text
@@ -248,13 +265,13 @@ export function useLibrary() {
     }
 
     return text
-  }
-  const search = async () => {
+  }, [])
+  const search = useCallback(async () => {
     setSearching(true)
     await (async () => {
       await calibreRootStore.searchLibrary(settingStore.booksPerPage)
     })().finally(() => setSearching(false))
-  }
+  }, [calibreRootStore, settingStore])
 
   useEffect(() => {
     setHeaderSearchText(selectedLibrary?.searchSetting?.query ?? "")
@@ -337,58 +354,70 @@ export function useLibrary() {
     }
   }, [calibreRootStore])
 
-  const onSelectVirtualLibrary = async (vl: string | null) => {
-    selectedLibrary!.searchSetting!.setProp("vl", vl)
-    await search()
-  }
+  const onSelectVirtualLibrary = useCallback(
+    async (vl: string | null) => {
+      selectedLibrary!.searchSetting!.setProp("vl", vl)
+      await search()
+    },
+    [search, selectedLibrary],
+  )
 
   // 保存した検索を適用する。query / sort / sortOrder / vl をまとめて反映し、検索を1回だけ実行する。
-  const applySavedSearch = async (entry: SavedSearch) => {
-    const library = selectedLibrary
-    if (!library?.searchSetting) return
+  const applySavedSearch = useCallback(
+    async (entry: SavedSearch) => {
+      const library = selectedLibrary
+      if (!library?.searchSetting) return
 
-    const sortKeys = new Set((library.sortField ?? []).map((f) => f.id))
-    const sort = entry.sort && sortKeys.has(entry.sort) ? entry.sort : "title"
-    library.searchSetting.setProp("query", entry.query)
-    library.searchSetting.setProp("sort", sort)
-    library.searchSetting.setProp("sortOrder", entry.sortOrder ?? "asc")
-    library.searchSetting.setProp("vl", entry.vl ?? null)
-    setHeaderSearchText(entry.query)
-    await search()
-  }
+      const sortKeys = new Set((library.sortField ?? []).map((f) => f.id))
+      const sort = entry.sort && sortKeys.has(entry.sort) ? entry.sort : "title"
+      library.searchSetting.setProp("query", entry.query)
+      library.searchSetting.setProp("sort", sort)
+      library.searchSetting.setProp("sortOrder", entry.sortOrder ?? "asc")
+      library.searchSetting.setProp("vl", entry.vl ?? null)
+      setHeaderSearchText(entry.query)
+      await search()
+    },
+    [search, selectedLibrary],
+  )
 
-  const onSearch = async (searchCondition?: string) => {
-    const start = perfNow()
-    const query = searchCondition ?? ""
-    perfLog("search", "onSearch.start", {
-      queryLength: query.length,
-      query: query.slice(0, 120),
-    })
-    selectedLibrary!.searchSetting!.setProp("query", query)
-    if (searchCondition) {
-      settingStore.addRecentSearch(searchCondition)
-    }
-    await search()
-    perfLog("search", "onSearch.end", {
-      queryLength: query.length,
-      totalMs: Math.round((perfNow() - start) * 10) / 10,
-    })
-  }
+  const onSearch = useCallback(
+    async (searchCondition?: string) => {
+      const start = perfNow()
+      const query = searchCondition ?? ""
+      perfLog("search", "onSearch.start", {
+        queryLength: query.length,
+        query: query.slice(0, 120),
+      })
+      selectedLibrary!.searchSetting!.setProp("query", query)
+      if (searchCondition) {
+        settingStore.addRecentSearch(searchCondition)
+      }
+      await search()
+      perfLog("search", "onSearch.end", {
+        queryLength: query.length,
+        totalMs: Math.round((perfNow() - start) * 10) / 10,
+      })
+    },
+    [search, selectedLibrary, settingStore],
+  )
 
-  const onSort = (sortKey: string) => {
-    if (sortKey === selectedLibrary!.searchSetting!.sort) {
-      selectedLibrary!.searchSetting!.setProp(
-        "sortOrder",
-        selectedLibrary!.searchSetting!.sortOrder === "desc" ? "asc" : "desc",
-      )
-    } else {
-      selectedLibrary!.searchSetting!.setProp("sort", sortKey)
-      selectedLibrary!.searchSetting!.setProp("sortOrder", "desc")
-    }
-    search()
-  }
+  const onSort = useCallback(
+    (sortKey: string) => {
+      if (sortKey === selectedLibrary!.searchSetting!.sort) {
+        selectedLibrary!.searchSetting!.setProp(
+          "sortOrder",
+          selectedLibrary!.searchSetting!.sortOrder === "desc" ? "asc" : "desc",
+        )
+      } else {
+        selectedLibrary!.searchSetting!.setProp("sort", sortKey)
+        selectedLibrary!.searchSetting!.setProp("sortOrder", "desc")
+      }
+      search()
+    },
+    [search, selectedLibrary],
+  )
 
-  const onChangeListStyle = () => {
+  const onChangeListStyle = useCallback(() => {
     setSearching(true)
     if (convergenceHook.isLarge) {
       setDesktopViewStyle(desktopViewStyle === "gridView" ? "viewList" : "gridView")
@@ -396,32 +425,35 @@ export function useLibrary() {
       setMovileViewStyle(mobileViewStyle === "gridView" ? "viewList" : "gridView")
     }
     setSearching(false)
-  }
+  }, [convergenceHook.isLarge, desktopViewStyle, mobileViewStyle])
 
-  const onUploadFile = async (assets: DocumentPickerAsset[]) => {
-    setSearching(true)
+  const onUploadFile = useCallback(
+    async (assets: DocumentPickerAsset[]) => {
+      setSearching(true)
 
-    // assets[].file はバイナリ実体のため、ログには名前とサイズのみ記録する
-    logger.debug(
-      "onUploadFile",
-      assets.map((asset) => ({ name: asset.name, size: asset.size })),
-    )
+      // assets[].file はバイナリ実体のため、ログには名前とサイズのみ記録する
+      logger.debug(
+        "onUploadFile",
+        assets.map((asset) => ({ name: asset.name, size: asset.size })),
+      )
 
-    const upload = async () => {
-      const outcome = await uploadSelectedFile(assets[0], selectedLibrary!.id)
-      if (!outcome.ok) {
-        logger.warn("onUploadFile failed", outcome.message)
-        modal.openModal("ErrorModal", {
-          title: "Upload failed",
-          message: outcome.message,
-        })
-        return
+      const upload = async () => {
+        const outcome = await uploadSelectedFile(assets[0], selectedLibrary!.id)
+        if (!outcome.ok) {
+          logger.warn("onUploadFile failed", outcome.message)
+          modal.openModal("ErrorModal", {
+            title: "Upload failed",
+            message: outcome.message,
+          })
+          return
+        }
+        await onSearch()
       }
-      await onSearch()
-    }
 
-    await upload().finally(() => setSearching(false))
-  }
+      await upload().finally(() => setSearching(false))
+    },
+    [modal, onSearch, selectedLibrary],
+  )
 
   const currentListStyle = convergenceHook.isLarge ? desktopViewStyle : mobileViewStyle
 

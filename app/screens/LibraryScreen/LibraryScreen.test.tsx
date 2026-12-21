@@ -87,7 +87,28 @@ const componentsMock = {
     bookListItemProps.push(props)
     return <div data-testid="library-list-item" />
   },
-  SearchInputField: () => <div data-testid="library-search-input" />,
+  SearchInputField: ({
+    value,
+    onChangeText,
+    onSubmit,
+  }: {
+    value?: string
+    onChangeText?: (text: string) => void
+    onSubmit?: (text: string) => void
+  }) => (
+    <div>
+      <input
+        data-testid="mock-search-input"
+        value={value ?? ""}
+        onChange={(event) => onChangeText?.(event.target.value)}
+      />
+      <button
+        type="button"
+        data-testid="mock-search-submit"
+        onClick={() => onSubmit?.(value ?? "")}
+      />
+    </div>
+  ),
   Box: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   Button: ({ children }: { children?: ReactNode }) => <button type="button">{children}</button>,
   FlatList: ({
@@ -446,6 +467,12 @@ function getLatestHeaderLeft() {
   return options?.headerLeft as ((props: Record<string, unknown>) => ReactNode) | undefined
 }
 
+function getLatestHeaderTitle() {
+  const setOptionsMock = navigationMock.setOptions as ReturnType<typeof vi.fn>
+  const options = setOptionsMock.mock.calls.at(-1)?.[0] as Record<string, unknown> | undefined
+  return options?.headerTitle as (() => ReactNode) | undefined
+}
+
 beforeEach(() => {
   bookImageItemProps.length = 0
   bookListItemProps.length = 0
@@ -788,5 +815,30 @@ describe("LibraryScreen", () => {
       expect.objectContaining({ libraryId: "test-library" }),
     )
     expect(navigationMock.navigate).not.toHaveBeenCalled()
+  })
+
+  test("typing in the header search field keeps the text local until submit", () => {
+    const { selectedLibrary } = renderLibraryScreen()
+
+    const headerTitle = getLatestHeaderTitle()
+    expect(headerTitle).toBeTruthy()
+
+    const { container } = render(<div>{headerTitle?.()}</div>)
+    const input = within(container).getByTestId("mock-search-input") as HTMLInputElement
+    const setOptionsCallsBefore = (navigationMock.setOptions as ReturnType<typeof vi.fn>).mock.calls
+      .length
+
+    fireEvent.change(input, { target: { value: "tolkien" } })
+
+    // 入力中は画面全体の state（検索条件）を更新しない = LibraryScreen 全体を再描画させない
+    expect(selectedLibrary.searchSetting.setProp).not.toHaveBeenCalled()
+    expect((navigationMock.setOptions as ReturnType<typeof vi.fn>).mock.calls.length).toBe(
+      setOptionsCallsBefore,
+    )
+    expect(input.value).toBe("tolkien")
+
+    fireEvent.click(within(container).getByTestId("mock-search-submit"))
+
+    expect(selectedLibrary.searchSetting.setProp).toHaveBeenCalledWith("query", "tolkien")
   })
 })
