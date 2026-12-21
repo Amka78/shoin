@@ -15,6 +15,7 @@ Calibre のコンテンツサーバー（REST/OPDS）に接続して使うアプ
 - **注釈** — 対応フォーマットでのハイライトとメモ
 - **読書履歴** — 読書ステータスと前回の読書位置
 - **Calibre ジョブ** — 書籍変換と OCR（文字認識）結果の確認
+- **Mihiraki 連携（デスクトップ版）** — スキャン本（EPUB/CBZ）を外部の編集アプリ「Mihiraki」で開いて修正し、書き出したファイルを Calibre へ書き戻す
 - **多言語 UI** — 英語・日本語・韓国語・アラビア語
 - **OTA 更新** — EAS Update でアプリを再ビルドせずに JS とアセットを更新
 
@@ -159,6 +160,33 @@ Watchtower による自動更新にも対応しています。リポジトリ内
 - [DOCKER_DEPLOY.md](./DOCKER_DEPLOY.md) — Docker 構成のデプロイと更新
 - [GITHUB_PAGES_DEPLOY.md](./GITHUB_PAGES_DEPLOY.md) — Storybook の GitHub Pages 配信
 - [Design.md](./Design.md) — 設計メモ
+
+## Mihiraki 連携（デスクトップ版）
+
+外部のスキャン編集アプリ「**Mihiraki**」と連携して、スキャン本（EPUB / CBZ）を編集できます。
+
+### 使い方
+
+1. 「ユーザー設定」で **Mihiraki の実行ファイルパス**（例: `C:\dev\Mihiraki\target\x86_64-pc-windows-msvc\release\mihiraki.exe`）を指定する（デスクトップ版のみ表示）
+2. 本の詳細メニューの**「Mihiraki で編集」**（EPUB/CBZ 形式がある本・デスクトップ版のみ表示）を押す
+3. 複数形式がある場合は形式を選択 → メインプロセスが本を一時フォルダへ取得して Mihiraki を起動
+4. Mihiraki で編集 → 「書き出し」で CBZ/EPUB を出力 → Mihiraki を終了
+5. 書き出したファイルを確認して「書き戻す」→ Calibre の当該本の形式が置き換わる
+
+### 実装の流れ
+
+- ジョブはメインプロセス（Bun）が管理: 作業フォルダ `%APPDATA%/com.electrobun.shoin/mihiraki-work/<jobId>/` に取得 → `mihiraki.exe` を起動 → プロセス終了後に `<title>_mihiraki.cbz|epub` を検出 → `cdb/set-fields` で形式を置き換え
+- WebView 側は `mihirakiEditStart / Status` を 2 秒間隔でポーリングし、進捗モーダル（MihirakiEditModal）で表示
+- 認証はメインプロセス側で Calibre の Basic / Digest（RFC 7616・`node:crypto` の md5）に対応（`src-electrobun/calibreAuth.ts`、ユニットテストあり）
+- 対象はデスクトップ（Electrobun）のみ。Web / モバイルではメニューは表示されない
+
+### 実機確認（未実施・検証手順）
+
+- [ ] ユーザー設定で Mihiraki パスを設定 → 詳細メニューに「Mihiraki で編集」が出る
+- [ ] EPUB/CBZ の本で編集を開始 → 一時フォルダに本が取得され、Mihiraki が本を開く
+- [ ] 編集 → 書き出し（CBZ/EPUB）→ Mihiraki 終了 →「書き戻す」確認 → Calibre の本で形式が置き換わり、ビューアで読み直せる
+- [ ] Digest 認証あり / なしの両方で取得・書き戻しが動く
+- [ ] Calibre のコンテンツサーバーで**書き込みが許可されている**こと（`--enable-write-in-content-server` 等）を確認
 
 ## ライセンス
 
