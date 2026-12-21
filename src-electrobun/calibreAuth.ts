@@ -48,7 +48,8 @@ type DigestChallenge = {
   opaque?: string
 }
 
-function parseDigestChallenge(wwwAuthenticate: string): DigestChallenge | null {
+/** WWW-Authenticate の Digest チャレンジを解析する（アプリ側 digestAuth と同じ形式）。 */
+export function parseDigestChallenge(wwwAuthenticate: string): DigestChallenge | null {
   const { scheme, params } = parseAuthHeader(wwwAuthenticate)
   if (scheme !== "digest") return null
   const str = (key: string): string => {
@@ -74,7 +75,8 @@ function md5Hex(input: string): string {
   return createHash("md5").update(input, "utf8").digest("hex")
 }
 
-function computeDigestHeader(
+/** Digest 認証ヘッダーを計算する（RFC 7616・アプリ側 digestAuth と同じ入力/出力）。 */
+export function computeDigestHeader(
   challenge: DigestChallenge,
   username: string,
   password: string,

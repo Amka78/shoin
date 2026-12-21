@@ -180,7 +180,7 @@ export class MihirakiJob {
         }
         return
       }
-      this.state = { status: "uploaded", ...this.state }
+      this.state = { ...this.state, status: "uploaded" }
       this.cleanup()
     } catch (error) {
       console.error("[mihiraki] write-back failed", error)

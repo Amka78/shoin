@@ -45,18 +45,19 @@ declare global {
       bookTitle: string
       mihirakiPath: string
     }) => Promise<{ jobId: string; error?: string }>
-    __electrobunMihirakiEditStatus?: (jobId: string) => Promise<
-      | { status: "downloading" | "editing" | "exported" | "uploaded" | "error"; exportName?: string; exportPath?: string; error?: string }
-      | { status: "error"; error?: string }
-    >
+    __electrobunMihirakiEditStatus?: (jobId: string) => Promise<MihirakiEditStatus>
     __electrobunMihirakiEditWriteBack?: (jobId: string) => Promise<{ error?: string }>
     __electrobunMihirakiEditCancel?: (jobId: string) => Promise<void>
   }
 }
 
-export type MihirakiEditStatus =
-  | { status: "downloading" | "editing" | "exported" | "uploaded"; exportName?: string; exportPath?: string }
-  | { status: "error"; error: string; exportName?: string; exportPath?: string }
+/** RPC 生レスポンス（error は持つ場合と持たない場合がある） */
+export type MihirakiEditStatus = {
+  status: "downloading" | "editing" | "exported" | "uploaded" | "error"
+  exportName?: string
+  exportPath?: string
+  error?: string
+}
 
 export function isElectrobun(): boolean {
   return typeof window !== "undefined" && window.__ELECTROBUN__ === true
@@ -132,7 +133,7 @@ export type MihirakiEditStartParams = {
  */
 export async function mihirakiEditStart(
   params: MihirakiEditStartParams,
-): Promise<{ jobId: string; error?: string }> {
+): Promise<{ jobId?: string; error?: string }> {
   if (!isElectrobun() || !window.__electrobunMihirakiEditStart) {
     return { error: "Mihiraki 連携はデスクトップ版のみです" }
   }
@@ -144,11 +145,7 @@ export async function mihirakiEditStatus(jobId: string): Promise<MihirakiEditSta
   if (!isElectrobun() || !window.__electrobunMihirakiEditStatus) {
     return { status: "error", error: "Mihiraki 連携はデスクトップ版のみです" }
   }
-  const result = await window.__electrobunMihirakiEditStatus(jobId)
-  if (result.status === "error" && !result.error) {
-    return { status: "error", error: "Mihiraki のジョブでエラーが発生しました" }
-  }
-  return result as MihirakiEditStatus
+  return window.__electrobunMihirakiEditStatus(jobId)
 }
 
 /** 書き出しファイルを Calibre へ書き戻す。 */
