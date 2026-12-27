@@ -242,6 +242,7 @@ vi.doMock("./LibraryTableItem", () => ({
     authors: "Authors",
     book: "Book",
     publisher: "Publisher",
+    pubdate: "Published",
     series: "Series",
     tags: "Tags",
     title: "Title",
@@ -249,6 +250,7 @@ vi.doMock("./LibraryTableItem", () => ({
   DEFAULT_LIBRARY_TABLE_COLUMN_WIDTHS: {
     authors: 180,
     publisher: 150,
+    pubdate: 110,
     series: 150,
     tags: 180,
     title: 180,

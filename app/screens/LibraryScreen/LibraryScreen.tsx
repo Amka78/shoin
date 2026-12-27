@@ -276,6 +276,9 @@ export const LibraryScreen: FC = observer(() => {
       publisher: clampColumnWidth(
         storedTableColumnWidths.publisher ?? DEFAULT_LIBRARY_TABLE_COLUMN_WIDTHS.publisher,
       ),
+      pubdate: clampColumnWidth(
+        storedTableColumnWidths.pubdate ?? DEFAULT_LIBRARY_TABLE_COLUMN_WIDTHS.pubdate,
+      ),
     }),
     [storedTableColumnWidths],
   )

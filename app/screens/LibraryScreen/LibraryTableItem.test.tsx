@@ -87,17 +87,23 @@ const componentsMock = {
   Image: () => <img alt="" />,
   Input: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   InputField: ({
+    onBlur,
     onChangeText,
+    onKeyDown,
     testID,
     value,
   }: {
+    onBlur?: () => void
     onChangeText?: (text: string) => void
+    onKeyDown?: (e: { key: string }) => void
     testID?: string
     value?: string
   }) => (
     <input
       data-testid={testID}
+      onBlur={onBlur}
       onChange={(event) => onChangeText?.((event.target as HTMLInputElement).value)}
+      onKeyDown={(event) => onKeyDown?.({ key: event.key })}
       value={value ?? ""}
     />
   ),
@@ -173,17 +179,23 @@ vi.doMock("/home/amka78/private/open-bookshelf/app/components/index.ts", () => c
 
 vi.doMock("@/components/InputField/InputField", () => ({
   InputField: ({
+    onBlur,
     onChangeText,
+    onKeyDown,
     testID,
     value,
   }: {
+    onBlur?: () => void
     onChangeText?: (text: string) => void
+    onKeyDown?: (e: { key: string }) => void
     testID?: string
     value?: string
   }) => (
     <input
       data-testid={testID}
+      onBlur={onBlur}
       onChange={(event) => onChangeText?.((event.target as HTMLInputElement).value)}
+      onKeyDown={(event) => onKeyDown?.({ key: event.key })}
       value={value ?? ""}
     />
   ),
@@ -409,6 +421,55 @@ describe("LibraryTableItem", () => {
     })
   })
 
+  test("saving an edited pubdate updates the book", async () => {
+    const update = vi.fn(async () => true)
+    const book = {
+      id: 1,
+      metaData: {
+        authors: ["Author One"],
+        publisher: "Ace",
+        pubdate: "1965-01-01T00:00:00+00:00",
+        series: "Dune",
+        tags: ["Sci-Fi"],
+        title: "Dune",
+      },
+      update,
+    }
+
+    render(
+      <LibraryTableItem
+        book={book as never}
+        source={undefined}
+        libraryId="library"
+        isSelected={false}
+      />,
+    )
+
+    const pubdateInput = screen.getByTestId("library-table-pubdate-1")
+    expect((pubdateInput as HTMLInputElement).value).toBe("1965-01-01T00:00:00+00:00")
+
+    fireEvent.change(pubdateInput, { target: { value: "1965-08-01T00:00:00+00:00" } })
+    fireEvent.keyDown(pubdateInput, { key: "Enter" })
+
+    await waitFor(() => {
+      expect(update).toHaveBeenCalledWith(
+        "library",
+        {
+          authors: ["Author One"],
+          publisher: "Ace",
+          pubdate: "1965-08-01T00:00:00+00:00",
+          series: "Dune",
+          seriesIndex: null,
+          tags: ["Sci-Fi"],
+          title: "Dune",
+        },
+        ["title", "authors", "series", "seriesIndex", "tags", "publisher", "pubdate"],
+        undefined,
+        undefined,
+      )
+    })
+  })
+
   test("selected rows show an outline and keep the action menu inline", () => {
     const update = vi.fn(async () => true)
     const book = {
@@ -454,6 +515,7 @@ describe("LibraryTableItem", () => {
           authors: "Authors",
           book: "Book",
           publisher: "Publisher",
+          pubdate: "Published",
           seriesName: "Series",
           seriesIndex: "Series",
           tags: "Tags",
@@ -463,7 +525,15 @@ describe("LibraryTableItem", () => {
       />,
     )
 
-    for (const column of ["title", "authors", "seriesName", "seriesIndex", "tags", "publisher"]) {
+    for (const column of [
+      "title",
+      "authors",
+      "seriesName",
+      "seriesIndex",
+      "tags",
+      "publisher",
+      "pubdate",
+    ]) {
       expect(screen.getByTestId(`library-table-resize-${column}`)).toBeTruthy()
     }
   })
@@ -476,6 +546,7 @@ describe("LibraryTableItem", () => {
           authors: "Authors",
           book: "Book",
           publisher: "Publisher",
+          pubdate: "Published",
           seriesName: "Series",
           seriesIndex: "Series",
           tags: "Tags",
@@ -495,10 +566,10 @@ describe("LibraryTableItem", () => {
   })
 
   test("computeLibraryTableMinWidth sums fixed and dynamic column widths", () => {
-    expect(computeLibraryTableMinWidth()).toBe(1020)
+    expect(computeLibraryTableMinWidth()).toBe(1130)
     expect(
       computeLibraryTableMinWidth({ ...DEFAULT_LIBRARY_TABLE_COLUMN_WIDTHS, title: 100 }),
-    ).toBe(940)
+    ).toBe(1050)
   })
 })
 

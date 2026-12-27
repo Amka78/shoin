@@ -38,6 +38,7 @@ const SERIES_NAME_COLUMN_WIDTH = 120
 const SERIES_INDEX_COLUMN_WIDTH = 60
 const TAGS_COLUMN_WIDTH = 180
 const PUBLISHER_COLUMN_WIDTH = 150
+const PUBDATE_COLUMN_WIDTH = 110
 const COPIED_BACKGROUND_COLOR = "rgba(34, 197, 94, 0.12)"
 
 // Metadata columns whose width the user can change by dragging the header border.
@@ -48,6 +49,7 @@ export type LibraryTableColumnKey =
   | "seriesIndex"
   | "tags"
   | "publisher"
+  | "pubdate"
 
 export type LibraryTableColumnWidths = Record<LibraryTableColumnKey, number>
 
@@ -63,6 +65,7 @@ export const DEFAULT_LIBRARY_TABLE_COLUMN_WIDTHS: LibraryTableColumnWidths = {
   seriesIndex: SERIES_INDEX_COLUMN_WIDTH,
   tags: TAGS_COLUMN_WIDTH,
   publisher: PUBLISHER_COLUMN_WIDTH,
+  pubdate: PUBDATE_COLUMN_WIDTH,
 }
 
 export function clampColumnWidth(
@@ -84,7 +87,8 @@ export function computeLibraryTableMinWidth(
     widths.seriesName +
     widths.seriesIndex +
     widths.tags +
-    widths.publisher
+    widths.publisher +
+    widths.pubdate
   )
 }
 
@@ -100,6 +104,7 @@ type LibraryTableFieldLabels = {
   seriesIndex: string
   tags: string
   publisher: string
+  pubdate: string
 }
 
 // インライン編集で保存する draft 全体。currentValue と同一の形。
@@ -232,6 +237,7 @@ export function createLibraryTableFieldLabels(
     seriesIndex: getFieldName(fieldMetadataList, "series", "Series"),
     tags: getFieldName(fieldMetadataList, "tags", "Tags"),
     publisher: getFieldName(fieldMetadataList, "publisher", "Publisher"),
+    pubdate: getFieldName(fieldMetadataList, "pubdate", "Published"),
   }
 }
 
@@ -260,6 +266,7 @@ export const LibraryTableHeader = observer(function LibraryTableHeader({
         { key: "seriesIndex", label: labels.seriesIndex },
         { key: "tags", label: labels.tags },
         { key: "publisher", label: labels.publisher },
+        { key: "pubdate", label: labels.pubdate },
       ] as Array<{ key: string; label: string }>
     ).concat(customColumns ?? [])
     modal.openModal("ColumnVisibilityModal", {
@@ -321,6 +328,7 @@ export const LibraryTableHeader = observer(function LibraryTableHeader({
       ) : null}
       {renderResizableHeaderCell("tags", labels.tags, styles.tagsCell)}
       {renderResizableHeaderCell("publisher", labels.publisher, styles.publisherCell)}
+      {renderResizableHeaderCell("pubdate", labels.pubdate, styles.pubdateCell)}
       {customColumns?.map((col) =>
         isVisible(col.key) ? (
           <Box key={col.key} style={[styles.headerCell, styles.customColumnCell]}>
@@ -363,6 +371,7 @@ export const LibraryTableItem = observer(function LibraryTableItem({
   const [seriesIndex, setSeriesIndex] = useState<number | null>(book.metaData!.seriesIndex ?? null)
   const [tags, setTags] = useState<string[]>(book.metaData!.tags ?? [])
   const [publisher, setPublisher] = useState(book.metaData!.publisher ?? "")
+  const [pubdate, setPubdate] = useState(book.metaData!.pubdate ?? "")
   const [customColumnValues, setCustomColumnValues] = useState<Map<string, unknown>>(() => {
     const map = new Map<string, unknown>()
     customColumns?.forEach((col) => {
@@ -380,6 +389,7 @@ export const LibraryTableItem = observer(function LibraryTableItem({
   const metaTitle = book.metaData?.title
   const metaAuthors = book.metaData?.authors
   const metaPublisher = book.metaData?.publisher
+  const metaPubdate = book.metaData?.pubdate
   const metaSeries = book.metaData?.series
   const metaSeriesIndex = book.metaData?.seriesIndex
   const metaTags = book.metaData?.tags
@@ -397,6 +407,7 @@ export const LibraryTableItem = observer(function LibraryTableItem({
     setSeriesIndex(metaSeriesIndex ?? null)
     setTags(metaTags ?? [])
     setPublisher(metaPublisher ?? "")
+    setPubdate(metaPubdate ?? "")
     setCustomColumnValues((prev) => {
       const next = new Map(prev)
       customColumns?.forEach((col) => {
@@ -408,6 +419,7 @@ export const LibraryTableItem = observer(function LibraryTableItem({
     metaTitle,
     metaAuthors,
     metaPublisher,
+    metaPubdate,
     metaSeries,
     metaSeriesIndex,
     metaTags,
@@ -428,11 +440,12 @@ export const LibraryTableItem = observer(function LibraryTableItem({
       title: title.trim(),
       authors: authors.map((entry) => String(entry ?? "").trim()).filter(Boolean),
       publisher: normalizeNullableText(publisher),
+      pubdate: normalizeNullableText(pubdate),
       series: normalizeNullableText(series),
       seriesIndex: seriesIndex,
       tags: tags.map((entry) => String(entry ?? "").trim()).filter(Boolean),
     }),
-    [authors, publisher, series, seriesIndex, tags, title],
+    [authors, publisher, pubdate, series, seriesIndex, tags, title],
   )
 
   const originalValue = useMemo(
@@ -440,11 +453,12 @@ export const LibraryTableItem = observer(function LibraryTableItem({
       title: String(metaTitle ?? "").trim(),
       authors: (metaAuthors ?? []).map((entry) => String(entry ?? "").trim()).filter(Boolean),
       publisher: metaPublisher ? String(metaPublisher).trim() : null,
+      pubdate: metaPubdate ? String(metaPubdate).trim() : null,
       series: metaSeries ? String(metaSeries).trim() : null,
       seriesIndex: metaSeriesIndex ?? null,
       tags: (metaTags ?? []).map((entry) => String(entry ?? "").trim()).filter(Boolean),
     }),
-    [metaTitle, metaAuthors, metaPublisher, metaSeries, metaSeriesIndex, metaTags],
+    [metaTitle, metaAuthors, metaPublisher, metaPubdate, metaSeries, metaSeriesIndex, metaTags],
   )
 
   const isDirty = useMemo(() => {
@@ -462,6 +476,7 @@ export const LibraryTableItem = observer(function LibraryTableItem({
       const updateInfo: Partial<MetadataSnapshotIn> = {
         authors: currentValue.authors,
         publisher: currentValue.publisher,
+        pubdate: currentValue.pubdate,
         series: currentValue.series,
         seriesIndex: currentValue.seriesIndex,
         tags: currentValue.tags,
@@ -482,7 +497,7 @@ export const LibraryTableItem = observer(function LibraryTableItem({
       await book.update(
         libraryId,
         updateInfo,
-        ["title", "authors", "series", "seriesIndex", "tags", "publisher"],
+        ["title", "authors", "series", "seriesIndex", "tags", "publisher", "pubdate"],
         undefined,
         metadataMap,
       )
@@ -718,6 +733,24 @@ export const LibraryTableItem = observer(function LibraryTableItem({
             </Input>
           </Box>
         ) : null}
+        {isVisible("pubdate") ? (
+          <Box style={[styles.pubdateCell, { width: columnWidths.pubdate }]}>
+            <Input size="sm">
+              <InputField
+                value={pubdate}
+                onChangeText={setPubdate}
+                onBlur={handleSave}
+                onSubmitEditing={handleSave}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    handleSave()
+                  }
+                }}
+                testID={`library-table-pubdate-${book.id}`}
+              />
+            </Input>
+          </Box>
+        ) : null}
         {customColumns?.map((col) => {
           if (!isVisible(col.key)) return null
           const value = customColumnValues.get(col.key)
@@ -928,6 +961,10 @@ const styles = StyleSheet.create({
   publisherCell: {
     paddingHorizontal: 6,
     width: PUBLISHER_COLUMN_WIDTH,
+  },
+  pubdateCell: {
+    paddingHorizontal: 6,
+    width: PUBDATE_COLUMN_WIDTH,
   },
   customColumnCell: {
     paddingHorizontal: 6,
