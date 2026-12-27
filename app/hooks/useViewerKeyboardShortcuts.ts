@@ -1,4 +1,5 @@
 import { useElectrobunModal } from "@/hooks/useElectrobunModal"
+import { logger } from "@/utils/logger"
 import { useEffect, useRef } from "react"
 import { Platform } from "react-native"
 
@@ -52,6 +53,23 @@ const isEditableTarget = (target: EventTarget | null): boolean => {
 }
 
 /**
+ * event.key の正規化。
+ *
+ * Windows の IME 制御下（WebView2 等）では最初の keydown の event.key が
+ * "Unidentified" / "Dead" / "Process" になることがあり、OS のキーリピート以降に
+ * 初めて本来の値が届く。そのため素早く押すと反応せず、長押ししていると動く
+ * ように見える。こうした場合に物理キーを表す event.code（レイアウト非依存で、
+ * 矢印は常に "ArrowLeft" 等）へフォールバックし、1 回目の押下から効くようにする。
+ */
+const normalizeKey = (event: KeyboardEvent): string => {
+  const key = event.key
+  if (key && key !== "Unidentified" && key !== "Dead" && key !== "Process") {
+    return key
+  }
+  return event.code || key
+}
+
+/**
  * Web 標準の Fullscreen API で全画面表示をトグルする。
  * 対応していない環境（WKWebView 等）では requestFullscreen が無いため何もしない。
  */
@@ -97,9 +115,14 @@ export function useViewerKeyboardShortcuts(
     navigationEnabledRef.current = navigationEnabled
   }, [navigationEnabled])
 
-  const modalOpenRef = useRef(modal.currentModal !== null)
+  // modalfy 3.7.0 は最後のモーダルを閉じた後、currentModal を null ではなく
+  // undefined にする（空スタックの .slice(-1)[0]?.name = undefined）。
+  // "!= null"（null も undefined も不活性扱い）で判定しないと、一度でも
+  // モーダルを開いて閉じたセッションで「モーダル表示中」が永続し、
+  // 以降すべてのショートカットがブロックされる。
+  const modalOpenRef = useRef(modal.currentModal != null)
   useEffect(() => {
-    modalOpenRef.current = modal.currentModal !== null
+    modalOpenRef.current = modal.currentModal != null
   }, [modal.currentModal])
 
   useEffect(() => {
@@ -108,6 +131,27 @@ export function useViewerKeyboardShortcuts(
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      const rawKey = event.key
+      const normalizedKey = normalizeKey(event)
+      const key = normalizedKey.toLowerCase()
+      // TEMP DIAGNOSTIC: 矢印キーが効かない原因調査用。すべての keydown を
+      // ガードより先に記録し、「リスナーに届いていない」のか「ガードで
+      // 弾かれている」のかを区別する。確認後に削除予定。
+      logger.debug("[viewer-keys] keydown", {
+        key: rawKey,
+        code: event.code,
+        repeat: event.repeat,
+        isComposing: event.isComposing,
+        normalized: key,
+        editableTarget: isEditableTarget(event.target),
+        modifier: {
+          meta: event.metaKey,
+          ctrl: event.ctrlKey,
+          alt: event.altKey,
+        },
+        modalOpen: modalOpenRef.current,
+      })
+
       if (event.metaKey || event.ctrlKey || event.altKey) {
         return
       }
@@ -118,7 +162,6 @@ export function useViewerKeyboardShortcuts(
         return
       }
 
-      const key = event.key.toLowerCase()
       const actionsCurrent = actionsRef.current
 
       if (navigationEnabledRef.current && (key === "arrowleft" || key === "arrowright")) {
@@ -127,17 +170,17 @@ export function useViewerKeyboardShortcuts(
         actionsCurrent.onNavigate(isNext ? "next" : "previous")
         return
       }
-      if (navigationEnabledRef.current && (event.key === " " || key === "spacebar")) {
+      if (navigationEnabledRef.current && (key === " " || key === "spacebar" || key === "space")) {
         event.preventDefault()
         actionsCurrent.onNavigate("next")
         return
       }
-      if (navigationEnabledRef.current && event.key === "Home") {
+      if (navigationEnabledRef.current && key === "home") {
         event.preventDefault()
         actionsCurrent.onGoToFirstPage?.()
         return
       }
-      if (navigationEnabledRef.current && event.key === "End") {
+      if (navigationEnabledRef.current && key === "end") {
         event.preventDefault()
         actionsCurrent.onGoToLastPage?.()
         return
@@ -148,7 +191,7 @@ export function useViewerKeyboardShortcuts(
         actionsCurrent.onToggleMenu?.()
         return
       }
-      if (event.key === "Escape") {
+      if (key === "escape") {
         event.preventDefault()
         actionsCurrent.onCloseMenu?.()
         return

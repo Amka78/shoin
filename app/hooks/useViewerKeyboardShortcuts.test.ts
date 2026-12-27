@@ -207,6 +207,64 @@ describe("useViewerKeyboardShortcuts", () => {
     unmount()
   })
 
+  // ---- IME 由来のキー変質（Windows の最初の keydown で key が Unidentified 等になる） ----
+
+  test("falls back to event.code when event.key is Unidentified", () => {
+    const actions = makeActions()
+    const { unmount } = renderHook(() => useViewerKeyboardShortcuts(actions))
+
+    pressKey("Unidentified", { code: "ArrowLeft" })
+    expect(actions.onNavigate).toHaveBeenLastCalledWith("next")
+
+    pressKey("Unidentified", { code: "ArrowRight" })
+    expect(actions.onNavigate).toHaveBeenLastCalledWith("previous")
+
+    unmount()
+  })
+
+  test("falls back to event.code when event.key is Process/Dead", () => {
+    const actions = makeActions()
+    const { unmount } = renderHook(() =>
+      useViewerKeyboardShortcuts(actions, { pageDirection: "right" }),
+    )
+
+    pressKey("Process", { code: "ArrowRight" })
+    expect(actions.onNavigate).toHaveBeenLastCalledWith("next")
+
+    pressKey("Dead", { code: "ArrowLeft" })
+    expect(actions.onNavigate).toHaveBeenLastCalledWith("previous")
+
+    unmount()
+  })
+
+  test("falls back to event.code for Space/Home/End", () => {
+    const actions = makeActions()
+    const { unmount } = renderHook(() => useViewerKeyboardShortcuts(actions))
+
+    pressKey("Unidentified", { code: "Space" })
+    expect(actions.onNavigate).toHaveBeenCalledWith("next")
+
+    pressKey("Unidentified", { code: "Home" })
+    expect(actions.onGoToFirstPage).toHaveBeenCalledTimes(1)
+
+    pressKey("Unidentified", { code: "End" })
+    expect(actions.onGoToLastPage).toHaveBeenCalledTimes(1)
+
+    unmount()
+  })
+
+  test("does not fire when code is also unmapped even if key is Unidentified", () => {
+    const actions = makeActions()
+    const { unmount } = renderHook(() => useViewerKeyboardShortcuts(actions))
+
+    pressKey("Unidentified", { code: "ArrowUp" })
+    pressKey("Unidentified", { code: "KeyX" })
+
+    expect(actions.onNavigate).not.toHaveBeenCalled()
+    expect(actions.onToggleMenu).not.toHaveBeenCalled()
+    unmount()
+  })
+
   // ---- ガード ----
 
   test("does not fire shortcuts while typing in an input field", () => {
@@ -236,6 +294,24 @@ describe("useViewerKeyboardShortcuts", () => {
     expect(actions.onNavigate).not.toHaveBeenCalled()
     expect(actions.onToggleMenu).not.toHaveBeenCalled()
     expect(actions.onCloseMenu).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  test("fires shortcuts after a modal was closed (modalfy sets currentModal to undefined, not null)", () => {
+    // modalfy 3.7.0 の closeModal は最後のモーダルを閉じた後 currentModal を
+    // undefined にする（空スタックの .slice(-1)[0]?.name = undefined）。
+    // undefined は「モーダルなし」として扱わないとショートカットが復帰しない。
+    useModalMock.mockReturnValue({ currentModal: undefined })
+
+    const actions = makeActions()
+    const { unmount } = renderHook(() => useViewerKeyboardShortcuts(actions))
+
+    pressKey("ArrowLeft")
+    expect(actions.onNavigate).toHaveBeenCalledTimes(1)
+
+    pressKey("m")
+    expect(actions.onToggleMenu).toHaveBeenCalledTimes(1)
+
     unmount()
   })
 

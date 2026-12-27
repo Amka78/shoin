@@ -10,6 +10,8 @@ type Props = {
   onDeleteAnnotation: (uuid: string) => void
   onExport?: () => void
   supportsHighlight?: boolean
+  /** ドロップダウン表示時など、リスト部分の最大高さ（超えたら内部スクロール）。未指定なら縦いっぱい。 */
+  maxHeight?: number
 }
 
 const COLOR_MAP: Record<string, string> = {
@@ -26,6 +28,7 @@ export function AnnotationPanel({
   onDeleteAnnotation,
   onExport,
   supportsHighlight,
+  maxHeight,
 }: Props) {
   const palette = usePalette()
 
@@ -116,7 +119,7 @@ export function AnnotationPanel({
         data={sortedAnnotations}
         keyExtractor={keyExtractor}
         renderItem={renderItem}
-        style={styles.list}
+        style={[styles.list, maxHeight != null ? { maxHeight } : undefined]}
       />
     </View>
   )

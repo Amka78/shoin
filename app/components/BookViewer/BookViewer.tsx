@@ -137,6 +137,14 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
   const [showAnnotationPanel, setShowAnnotationPanel] = useState(false)
   const [jumpRequest, setJumpRequest] = useState<{ page: number; id: number } | null>(null)
 
+  // デスクトップ(web)ではブックマーク一覧をヘッダーのブックマークボタンの真下に
+  // ドロップダウン表示する。ブックマークが1件も無い本（一覧が全ページの単純な羅列に
+  // しかならない場合）にはメニュー自体を表示しない。
+  const bookmarkCount = annotations.length
+  const isPlainAllPagesListing =
+    bookmarkCount > 0 && typeof props.totalPage === "number" && bookmarkCount >= props.totalPage
+  const showBookmarksPanel = showAnnotationPanel && bookmarkCount > 0 && !isPlainAllPagesListing
+
   const dimension = useWindowDimensions()
   const insets = useSafeAreaInsets()
   const listViewportWidth = Math.max(1, dimension.width - insets.left - insets.right)
@@ -160,8 +168,15 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
       platformOS: Platform.OS,
     })
   // web の idle スナップがページ送りの scrollToIndex と競合しないよう、
-  // 最後にプログラム的なスクロールが指示された時刻（performance.now()）を記録する。
+  // 最後にプログラム的なスクロールが指示された時刻（performance.now()）と、
+  // その着地点（DOM scrollLeft）を記録する。FlashList web は実測レイアウト幅で
+  // オフセットを決めるため、scrollLeft と pageSize（estimatedItemSize）のずれが
+  // ページ数に比例して累積する（[webp-diag] snap: mappedIndex 72 → 71 と 1 つ手前を指す）。
+  // 着地点オフセットと照合すれば、何ページ目でも累積ズレに依存せず「ページ送り直後」を
+  // 正しく判定できる。着地点はページ送り後の最初の idle 時点の scrollLeft に確定する。
   const lastProgrammaticScrollRef = useRef(0)
+  const lastProgrammaticOffsetRef = useRef(0)
+  const programmaticLandingCapturedRef = useRef(false)
   const flashListInstanceRef = useRef<FlashListRef<number | FacingPageType>>(null)
   const flashListDisplayStateRef = useRef({ itemCount: 0, useReversedData: false })
   const flashListRef = useRef<FlashListHandle>({
@@ -169,6 +184,8 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
       if (typeof performance !== "undefined") {
         lastProgrammaticScrollRef.current = performance.now()
       }
+      // 新しいページ送りが始まったら、着地点の記録をやり直す
+      programmaticLandingCapturedRef.current = false
       const mappedIndex = mapBookViewerIndex(
         params.index,
         flashListDisplayStateRef.current.itemCount,
@@ -181,12 +198,21 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
         animated: params.animated,
       })
 
-      return (
+      const promise =
         flashListInstanceRef.current?.scrollToIndex({
           ...params,
           index: mappedIndex,
         }) ?? Promise.resolve()
-      )
+      // FlashList web の animated scrollToIndex は 5 ステップ + 300ms の安定待ちを挟み、
+      // 呼び出しから 500ms 以上 scroll イベントが続く。開始時刻だけのグレースでは
+      // スナップがすり抜けて「ページ送り後にもう一回送られる」ため、スクロール完了時に
+      // グレースの起点を更新して確実に抑止する。
+      promise?.finally(() => {
+        if (typeof performance !== "undefined") {
+          lastProgrammaticScrollRef.current = performance.now()
+        }
+      })
+      return promise
     },
   })
   const {
@@ -635,6 +661,16 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
     const minSnapIntervalMs = 250
     // ページ送り等のプログラム的スクロール直後はスナップを抑止する時間
     const programmaticScrollGraceMs = 500
+    // プログラム的スクロールからこの時間内は、現在位置がその着地点（DOM scrollLeft）と
+    // 半ページ以内なら「ページ送り直後の余計なスナップ」とみなして発火しない。
+    // web では FlashList の実測レイアウト幅と pageSize（estimatedItemSize）が一致せず、
+    // round(offset/pageSize) がターゲットの 1 つ手前を指すことがある（[webp-diag] snap:
+    // mappedIndex 72 → physicalIndex 71）。何ページ目でも累積ズレに追従できるよう index では
+    // なくピクセル単位で比較する。着地点はページ送り後の最初の idle 時点で確定する
+    // （アニメーション完了後の最終位置をそのまま使うため、ズレの影響を受けない）。
+    const programmaticTargetGraceMs = 1500
+    // プログラム的スクロールの着地点とみなす許容差（ページ幅の半分）
+    const programmaticLandingTolerancePx = pageSize * 0.5
     let idleTimer: ReturnType<typeof setTimeout> | undefined
     let lastSnapAt = 0
 
@@ -644,6 +680,31 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
       }
 
       const lastScrollAt = lastProgrammaticScrollRef.current
+      const recentProgrammatic =
+        lastScrollAt !== 0 && performance.now() - lastScrollAt < programmaticTargetGraceMs
+      if (recentProgrammatic) {
+        if (!programmaticLandingCapturedRef.current) {
+          // ページ送りの着地点が確定する最初の idle。この位置を記録して今回は発火しない。
+          programmaticLandingCapturedRef.current = true
+          lastProgrammaticOffsetRef.current = node.scrollLeft
+          diagLog({
+            reason: "programmatic-landing-captured",
+            scrollLeft: node.scrollLeft,
+          })
+          return
+        }
+        const offsetDelta = Math.abs(node.scrollLeft - lastProgrammaticOffsetRef.current)
+        if (offsetDelta <= programmaticLandingTolerancePx) {
+          diagLog({
+            reason: "programmatic-landing",
+            scrollLeft: node.scrollLeft,
+            programmaticOffset: lastProgrammaticOffsetRef.current,
+            offsetDelta,
+          })
+          return
+        }
+      }
+
       if (lastScrollAt !== 0 && performance.now() - lastScrollAt < programmaticScrollGraceMs) {
         diagLog({ reason: "grace", scrollLeft: node.scrollLeft })
         return
@@ -776,6 +837,27 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
           supportsHighlight={false}
           onShowToc={viewerHook.toc ? handleShowToc : undefined}
           onShowReadingSettings={handleShowReadingSettings}
+          bookmarksPanel={
+            isWeb && showBookmarksPanel ? (
+              <AnnotationPanel
+                annotations={annotations.slice()}
+                supportsHighlight={false}
+                onAnnotationPress={(annotation) => {
+                  setShowAnnotationPanel(false)
+                  const targetIndex = getScrollIndexForPage(annotation.spineIndex)
+                  scrollToIndex(targetIndex, true)
+                }}
+                onDeleteAnnotation={(uuid) => {
+                  deleteAnnotation(uuid)
+                }}
+                onExport={async () => {
+                  const markdown = exportAnnotationsAsMarkdown(props.bookTitle)
+                  await Share.share({ message: markdown })
+                }}
+                maxHeight={420}
+              />
+            ) : undefined
+          }
         />
         {pages && isSinglePagePdfMode ? (
           <Box style={styles.viewerRoot} alignSelf="center" width={listViewportWidth}>
@@ -925,7 +1007,7 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
           onNextSeriesBook={props.onNextSeriesBook}
         />
       </GradientBackground>
-      {showAnnotationPanel ? (
+      {!isWeb && showBookmarksPanel ? (
         <View style={styles.annotationPanelOverlay}>
           <AnnotationPanel
             annotations={annotations.slice()}
