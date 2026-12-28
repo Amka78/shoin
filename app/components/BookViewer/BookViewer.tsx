@@ -17,6 +17,7 @@ import { useViewer } from "@/screens/ViewerScreen/useViewer"
 import { usePalette } from "@/theme"
 import { logger } from "@/utils/logger"
 import { goToNextPage, goToPreviousPage } from "@/utils/pageTurnning"
+import { exitViewerOrGoBack } from "@/utils/viewerWindow"
 import { useNavigation } from "@react-navigation/native"
 import { FlashList, type FlashListRef, type ListRenderItem } from "@shopify/flash-list"
 import { observer } from "mobx-react-lite"
@@ -797,7 +798,7 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
             setAutoPageTurning((prev) => !prev)
           }}
           onLeftArrowPress={() => {
-            navigation.goBack()
+            void exitViewerOrGoBack(navigation)
           }}
           pageDirection={viewerHook.pageDirection}
           readingStyle={viewerHook.readingStyle}

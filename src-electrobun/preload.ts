@@ -75,3 +75,15 @@ type MihirakiStatusResult = AppRPCType["bun"]["requests"]["mihirakiEditStatus"][
 ;(globalThis as any).__electrobunMihirakiEditCancel = async (jobId: string): Promise<void> => {
   await electroview.rpc.request.mihirakiEditCancel({ jobId })
 }
+
+// ── 別ウィンドウでの閲覧 ─────────────────────────────────────────────────
+// ライブラリの本メニュー「別ウィンドウで開く」と、別ウィンドウ自身の「戻る」。
+type OpenViewerWindowParams = AppRPCType["bun"]["requests"]["openViewerWindow"]["params"]
+
+;(globalThis as any).__electrobunOpenViewerWindow = async (
+  params: OpenViewerWindowParams,
+): Promise<{ ok: boolean }> => electroview.rpc.request.openViewerWindow(params)
+
+;(globalThis as any).__electrobunCloseViewerWindow = async (windowId: string): Promise<void> => {
+  await electroview.rpc.request.closeViewerWindow({ windowId })
+}

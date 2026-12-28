@@ -10,6 +10,7 @@ import { useAnnotations } from "@/screens/ViewerScreen/useAnnotations"
 import type { useViewer } from "@/screens/ViewerScreen/useViewer"
 import { usePalette } from "@/theme"
 import type { BookReadingStyleType } from "@/type/types"
+import { exitViewerOrGoBack } from "@/utils/viewerWindow"
 import { useNavigation } from "@react-navigation/native"
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Platform, Share, StyleSheet, View } from "react-native"
@@ -485,7 +486,7 @@ export const TextBookViewer = observer(function TextBookViewer({
               setAutoPageTurning((prev) => !prev)
             }}
             onLeftArrowPress={() => {
-              navigation.goBack()
+              void exitViewerOrGoBack(navigation)
             }}
             pageDirection={viewerHook.pageDirection}
             readingStyle={viewerHook.readingStyle}

@@ -12,6 +12,7 @@ import { useConvergence } from "@/hooks/useConvergence"
 import { cacheBookImages } from "@/utils/bookImageCache"
 import { getCalibreRequestBase } from "@/utils/calibreProxy"
 import { isCalibreHtmlViewerFormat } from "@/utils/calibreHtmlViewer"
+import { closeCurrentViewerWindow, isViewerWindow } from "@/utils/viewerWindow"
 import { ModalProvider, createModalStack } from "react-native-modalfy"
 
 const modalStack = createModalStack(modalConfig, {})
@@ -91,13 +92,30 @@ const exitRoutes = Config.exitRoutes
 const Stack = createNativeStackNavigator<AppStackParamList>()
 
 const ViewerRoute = (props: AppStackScreenProps<"Viewer">) => (
-  <ViewerErrorBoundary onBackToLibrary={() => props.navigation.popTo("Library")}>
+  <ViewerErrorBoundary
+    onBackToLibrary={() => {
+      // 別ウィンドウ（viewer）は戻り先の Library が無いのでウィンドウを閉じる
+      if (isViewerWindow()) {
+        void closeCurrentViewerWindow()
+      } else {
+        props.navigation.popTo("Library")
+      }
+    }}
+  >
     <ViewerScreen />
   </ViewerErrorBoundary>
 )
 
 const PDFViewerRoute = (props: AppStackScreenProps<"PDFViewer">) => (
-  <ViewerErrorBoundary onBackToLibrary={() => props.navigation.popTo("Library")}>
+  <ViewerErrorBoundary
+    onBackToLibrary={() => {
+      if (isViewerWindow()) {
+        void closeCurrentViewerWindow()
+      } else {
+        props.navigation.popTo("Library")
+      }
+    }}
+  >
     <PDFViewerScreen />
   </ViewerErrorBoundary>
 )

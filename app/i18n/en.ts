@@ -271,6 +271,7 @@ const en = {
     shareLinkTooltip: "Share Link",
     setStatusTooltip: "Set reading status",
     editWithMihirakiTooltip: "Edit with Mihiraki",
+    openInNewWindowTooltip: "Open in new window",
   },
   mihirakiEdit: {
     title: "Edit with Mihiraki",

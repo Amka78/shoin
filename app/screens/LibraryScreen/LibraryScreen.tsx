@@ -32,6 +32,7 @@ import { deleteCachedBookImages } from "@/utils/bookImageCache"
 import { getGridCoverSize, getGridNumColumns } from "@/utils/coverSize"
 import { getNextLibraryViewMode, normalizeLibraryViewMode } from "@/utils/libraryViewMode"
 import { canEditWithMihiraki, openMihirakiEdit } from "@/utils/openMihirakiEdit"
+import { openViewerInNewWindow } from "@/utils/openViewerInNewWindow"
 import { perfLog, perfNow } from "@/utils/perf"
 import { useIsFocused, useNavigation } from "@react-navigation/native"
 import { observer } from "mobx-react-lite"
@@ -644,6 +645,24 @@ export const LibraryScreen: FC = observer(() => {
     })
   })
 
+  // 別ウィンドウでの閲覧。本の選択状態は変えない（URL deep-link が別ウィンドウ側で解決する）。
+  const openInNewWindowForRow = useLatestCallback((bookId: number) => {
+    const library = calibreRootStore.selectedLibrary
+    if (!library) return
+    const book = library.books.get(bookId.toString())
+    if (!book) {
+      return
+    }
+    openViewerInNewWindow({
+      modal,
+      libraryId: library.id,
+      bookId,
+      formats: book.metaData?.formats ?? [],
+      preferredFormat: settingStore.preferredFormat,
+      bookTitle: book.metaData?.title ?? undefined,
+    })
+  })
+
   const rowActions = useMemo<LibraryBookRowActions>(
     () => ({
       openBook: openBookForRow,
@@ -654,6 +673,7 @@ export const LibraryScreen: FC = observer(() => {
       openBookDetail: openBookDetailForRow,
       deleteBook: deleteBookForRow,
       clearBookCache: clearBookCacheForRow,
+      openInNewWindow: openInNewWindowForRow,
     }),
     [
       clearBookCacheForRow,
@@ -663,6 +683,7 @@ export const LibraryScreen: FC = observer(() => {
       editBookForRow,
       openBookDetailForRow,
       openBookForRow,
+      openInNewWindowForRow,
       runCoverOcrForRow,
     ],
   )
@@ -969,75 +990,79 @@ export const LibraryScreen: FC = observer(() => {
     </>
   )
 
-  return convergenceHook.isLarge ? (
-    <Box flex={1} flexDirection="row">
-      <LeftSideMenu
-        onNodePress={async (query) => {
-          const start = perfNow()
-          perfLog("search", "menu.press", {
-            queryLength: query.length,
-            query: query.slice(0, 120),
-          })
-          // クリックは「この検索条件だけで検索」。条件の追加は長押しのみ。
-          setItemOperators({})
-          setItemCalibreOperators({})
-          libraryHook.setHeaderSearchText(query)
-          await libraryHook.onSearch(query)
-          perfLog("search", "menu.done", {
-            queryLength: query.length,
-            totalMs: Math.round((perfNow() - start) * 10) / 10,
-          })
-        }}
-        onNodeLongPress={async (query) => {
-          // 長押しは既存の検索条件へ追加（選択済みなら解除）
-          const nextSelectionState = getNextLeftSideMenuSelectionState({
-            currentSearchText: libraryHook.headerSearchText,
-            clickedQuery: query,
-            itemOperators,
-          })
+  return (
+    <Box flex={1}>
+      {convergenceHook.isLarge ? (
+        <Box flex={1} flexDirection="row">
+          <LeftSideMenu
+            onNodePress={async (query) => {
+              const start = perfNow()
+              perfLog("search", "menu.press", {
+                queryLength: query.length,
+                query: query.slice(0, 120),
+              })
+              // クリックは「この検索条件だけで検索」。条件の追加は長押しのみ。
+              setItemOperators({})
+              setItemCalibreOperators({})
+              libraryHook.setHeaderSearchText(query)
+              await libraryHook.onSearch(query)
+              perfLog("search", "menu.done", {
+                queryLength: query.length,
+                totalMs: Math.round((perfNow() - start) * 10) / 10,
+              })
+            }}
+            onNodeLongPress={async (query) => {
+              // 長押しは既存の検索条件へ追加（選択済みなら解除）
+              const nextSelectionState = getNextLeftSideMenuSelectionState({
+                currentSearchText: libraryHook.headerSearchText,
+                clickedQuery: query,
+                itemOperators,
+              })
 
-          if (nextSelectionState.shouldResetMenuSettings) {
-            setItemCalibreOperators({})
-          }
+              if (nextSelectionState.shouldResetMenuSettings) {
+                setItemCalibreOperators({})
+              }
 
-          setItemOperators(nextSelectionState.nextOperators)
-          libraryHook.setHeaderSearchText(nextSelectionState.nextQuery)
-          await libraryHook.onSearch(nextSelectionState.nextQuery)
-        }}
-        onItemOperatorChange={async (itemKey, op) => {
-          const nextOperators = { ...itemOperators, [itemKey]: op }
-          setItemOperators(nextOperators)
-          const currentQuery = libraryHook.headerSearchText
-          const parts = parseQueryParts(currentQuery)
-          const nextQuery = buildQueryFromParts(parts, nextOperators)
-          libraryHook.setHeaderSearchText(nextQuery)
-          await libraryHook.onSearch(nextQuery)
-        }}
-        onItemCalibreOperatorChange={async (categoryKey, value, newOp) => {
-          const itemKey = buildItemKey(categoryKey, value)
-          const oldOp = itemCalibreOperators[itemKey] ?? "="
-          setItemCalibreOperators((prev) => ({ ...prev, [itemKey]: newOp }))
-          const currentQuery = libraryHook.headerSearchText
-          const parts = parseQueryParts(currentQuery)
-          const oldNorm = normalizeTagQuery(buildTagQuery(categoryKey, value, oldOp))
-          const updatedParts = parts.map((p) =>
-            normalizeTagQuery(p) === oldNorm ? buildTagQuery(categoryKey, value, newOp) : p,
-          )
-          if (updatedParts.some((p, i) => p !== parts[i])) {
-            const nextQuery = buildQueryFromParts(updatedParts, itemOperators)
-            libraryHook.setHeaderSearchText(nextQuery)
-            await libraryHook.onSearch(nextQuery)
-          }
-        }}
-        tagBrowser={selectedLibrary?.tagBrowser ?? []}
-        busy={libraryHook.searching}
-        itemOperators={itemOperators}
-        itemCalibreOperators={itemCalibreOperators}
-        selectedNames={getLeftSideMenuSelectedNames(libraryHook.headerSearchText)}
-      />
-      <Box flex={1}>{LibraryCore}</Box>
+              setItemOperators(nextSelectionState.nextOperators)
+              libraryHook.setHeaderSearchText(nextSelectionState.nextQuery)
+              await libraryHook.onSearch(nextSelectionState.nextQuery)
+            }}
+            onItemOperatorChange={async (itemKey, op) => {
+              const nextOperators = { ...itemOperators, [itemKey]: op }
+              setItemOperators(nextOperators)
+              const currentQuery = libraryHook.headerSearchText
+              const parts = parseQueryParts(currentQuery)
+              const nextQuery = buildQueryFromParts(parts, nextOperators)
+              libraryHook.setHeaderSearchText(nextQuery)
+              await libraryHook.onSearch(nextQuery)
+            }}
+            onItemCalibreOperatorChange={async (categoryKey, value, newOp) => {
+              const itemKey = buildItemKey(categoryKey, value)
+              const oldOp = itemCalibreOperators[itemKey] ?? "="
+              setItemCalibreOperators((prev) => ({ ...prev, [itemKey]: newOp }))
+              const currentQuery = libraryHook.headerSearchText
+              const parts = parseQueryParts(currentQuery)
+              const oldNorm = normalizeTagQuery(buildTagQuery(categoryKey, value, oldOp))
+              const updatedParts = parts.map((p) =>
+                normalizeTagQuery(p) === oldNorm ? buildTagQuery(categoryKey, value, newOp) : p,
+              )
+              if (updatedParts.some((p, i) => p !== parts[i])) {
+                const nextQuery = buildQueryFromParts(updatedParts, itemOperators)
+                libraryHook.setHeaderSearchText(nextQuery)
+                await libraryHook.onSearch(nextQuery)
+              }
+            }}
+            tagBrowser={selectedLibrary?.tagBrowser ?? []}
+            busy={libraryHook.searching}
+            itemOperators={itemOperators}
+            itemCalibreOperators={itemCalibreOperators}
+            selectedNames={getLeftSideMenuSelectedNames(libraryHook.headerSearchText)}
+          />
+          <Box flex={1}>{LibraryCore}</Box>
+        </Box>
+      ) : (
+        LibraryCore
+      )}
     </Box>
-  ) : (
-    LibraryCore
   )
 })

@@ -10,6 +10,11 @@ declare global {
     __ELECTROBUN__?: boolean
     __ELECTROBUN_PROXY_ORIGIN?: string
     /**
+     * メインプロセスが preload で注入するウィンドウ ID。
+     * 別ウィンドウ（viewer）が「戻る」で自身を閉じる RPC の宛先特定に使う。
+     */
+    __ELECTROBUN_WINDOW_ID?: string
+    /**
      * Web リリース（Docker）で nginx が index.html に注入するフラグ。
      * 有効な場合、アプリは同一オリジンの /__calibre/ をプロキシとして使う。
      */
@@ -48,6 +53,18 @@ declare global {
     __electrobunMihirakiEditStatus?: (jobId: string) => Promise<MihirakiEditStatus>
     __electrobunMihirakiEditWriteBack?: (jobId: string) => Promise<{ error?: string }>
     __electrobunMihirakiEditCancel?: (jobId: string) => Promise<void>
+    /**
+     * ライブラリの本メニュー「別ウィンドウで開く」。メインプロセスが
+     * URL deep-link 付きで 2 枚目の BrowserWindow を生成する。
+     */
+    __electrobunOpenViewerWindow?: (params: {
+      libraryId: string
+      bookId: number
+      format: string
+      bookTitle?: string
+    }) => Promise<{ ok: boolean }>
+    /** 別ウィンドウ自身の「戻る」ボタンから呼び、そのウィンドウを閉じる。 */
+    __electrobunCloseViewerWindow?: (windowId: string) => Promise<void>
   }
 }
 
@@ -162,4 +179,42 @@ export async function mihirakiEditCancel(jobId: string): Promise<void> {
     return
   }
   await window.__electrobunMihirakiEditCancel(jobId)
+}
+
+// ── 別ウィンドウでの閲覧 ───────────────────────────────────────────────────
+
+export type OpenViewerWindowParams = {
+  libraryId: string
+  bookId: number
+  format: string
+  bookTitle?: string
+}
+
+/**
+ * ライブラリの本メニュー「別ウィンドウで開く」。Electrobun のメインプロセスが
+ * URL deep-link 付きの 2 枚目の BrowserWindow を生成する。
+ * 非 Electrobun（Web / モバイル）では実行されず false を返す。
+ */
+export async function openViewerWindow(params: OpenViewerWindowParams): Promise<boolean> {
+  if (!isElectrobun() || !window.__electrobunOpenViewerWindow) {
+    return false
+  }
+  const { ok } = await window.__electrobunOpenViewerWindow(params)
+  return ok
+}
+
+/**
+ * 別ウィンドウ自身の「戻る」ボタンから呼び、そのウィンドウを閉じる。
+ * 非 Electrobun では何もしない。
+ */
+export async function closeViewerWindow(windowId: string): Promise<void> {
+  if (!isElectrobun() || !window.__electrobunCloseViewerWindow) {
+    return
+  }
+  await window.__electrobunCloseViewerWindow(windowId)
+}
+
+/** メインプロセスが注入した現在のウィンドウ ID（無ければ undefined）。 */
+export function getElectrobunWindowId(): string | undefined {
+  return typeof window !== "undefined" ? window.__ELECTROBUN_WINDOW_ID : undefined
 }

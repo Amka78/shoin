@@ -3,6 +3,7 @@ import type { BookDetailMenuProps } from "@/components"
 import { buildTagQuery } from "@/components/LeftSideMenu/leftSideMenuQuery"
 import type { Book, FieldMetadataMap } from "@/models/calibre"
 import { api } from "@/services/api"
+import { canOpenViewerInNewWindow } from "@/utils/openViewerInNewWindow"
 import { observer } from "mobx-react-lite"
 import { memo, useCallback, useMemo } from "react"
 import {
@@ -32,6 +33,8 @@ export type LibraryBookRowActions = {
   openBookDetail: (bookId: number, imageUrl: string) => Promise<void>
   deleteBook: (bookId: number) => Promise<void>
   clearBookCache: (bookId: number) => void
+  /** デスクトップ（Electrobun）のみ: Viewer を別ウィンドウで開く */
+  openInNewWindow: (bookId: number) => void
 }
 
 export type LibraryBookRowProps = {
@@ -142,6 +145,9 @@ export const LibraryBookRow = memo(
         onDeleteBook: () => {
           void actions.deleteBook(bookId)
         },
+        onOpenInNewWindow: canOpenViewerInNewWindow()
+          ? () => actions.openInNewWindow(bookId)
+          : undefined,
       }),
       [actions, bookId, imageHeaders, imageUrl, ocrImageUrl],
     )

@@ -323,6 +323,7 @@ const ko: Translations = {
     shareLinkTooltip: "링크 공유",
     setStatusTooltip: "읽기 상태 설정",
     editWithMihirakiTooltip: "Mihiraki로 편집",
+    openInNewWindowTooltip: "새 창에서 열기",
   },
   mihirakiEdit: {
     title: "Mihiraki로 편집",

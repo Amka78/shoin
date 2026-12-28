@@ -13,6 +13,7 @@ import { useViewer } from "@/screens/ViewerScreen/useViewer"
 import { isRemoteBookImagePath } from "@/utils/bookImageCache"
 import { isCalibreHtmlViewerFormat, isCalibreSerializedHtmlPath } from "@/utils/calibreHtmlViewer"
 import { logger } from "@/utils/logger"
+import { closeCurrentViewerWindow, isViewerWindow } from "@/utils/viewerWindow"
 import { useNavigation } from "@react-navigation/native"
 import { Image } from "expo-image"
 import { observer } from "mobx-react-lite"
@@ -68,9 +69,12 @@ const ViewerScreenContent: FC = observer(() => {
 
   useLayoutEffect(() => {
     if (!selectedBook) {
-      // Library を push すると重複ルートが蓄積されるため、戻れる場合は goBack する。
-      // 直接リンク等で戻り先がない場合のみ Library に置き換える。
-      if (navigation.canGoBack()) {
+      // 別ウィンドウ（viewer）では戻る先が無いのでウィンドウを閉じる。
+      if (isViewerWindow()) {
+        void closeCurrentViewerWindow()
+      } else if (navigation.canGoBack()) {
+        // Library を push すると重複ルートが蓄積されるため、戻れる場合は goBack する。
+        // 直接リンク等で戻り先がない場合のみ Library に置き換える。
         navigation.goBack()
       } else {
         navigation.replace("Library")

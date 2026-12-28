@@ -2,6 +2,7 @@ import { useElectrobunModal } from "@/hooks/useElectrobunModal"
 import type { MessageKey } from "@/i18n"
 import { useStores } from "@/models"
 import type { AppStackParamList, ApppNavigationProp, ViewerOpenRequest } from "@/navigators/types"
+import { exitViewerOrGoBack } from "@/utils/viewerWindow"
 import { type RouteProp, useNavigation, useRoute } from "@react-navigation/native"
 import { useEffect, useRef, useState } from "react"
 import { getViewerPreparationLabel, prepareViewerSession } from "./prepareViewerSession"
@@ -65,7 +66,8 @@ export function useViewerPreparation<RouteName extends ViewerRouteName>(routeNam
           message,
           titleTx: "errors.failedConvert",
         })
-        navigation.goBack()
+        // 別ウィンドウ（viewer）では goBack の戻り先が無いのでウィンドウを閉じる
+        void exitViewerOrGoBack(navigation)
       })
 
     return () => {

@@ -273,6 +273,7 @@ const ja: Translations = {
     shareLinkTooltip: "リンクを共有",
     setStatusTooltip: "読書ステータスを設定",
     editWithMihirakiTooltip: "Mihiraki で編集",
+    openInNewWindowTooltip: "別ウィンドウで開く",
   },
   mihirakiEdit: {
     title: "Mihiraki で編集",

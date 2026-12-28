@@ -105,6 +105,32 @@ export type AppRPCType = {
         }
         response: void
       }
+      // ── 別ウィンドウでの閲覧（デスクトップ版のみ）────────────────────────
+      // ライブラリの本メニュー「別ウィンドウで開く」: 既存の URL deep-link
+      // （?viewerTab=...&viewerBookId=...&viewerLibraryId=...&viewerFormat=...）付きの
+      // 2 枚目の BrowserWindow を生成する。ウィンドウ側は AppNavigator の
+      // deep-link 機構で Viewer / PDFViewer へ自動遷移する。
+      openViewerWindow: {
+        params: {
+          libraryId: string
+          bookId: number
+          /** 開く形式（例: "EPUB" / "CBZ" / "PDF"）。PDF は PDFViewer を開く */
+          format: string
+          /** ウィンドウタイトルに使う本のタイトル（省略可） */
+          bookTitle?: string
+        }
+        response: {
+          ok: boolean
+        }
+      }
+      // 別ウィンドウ自身の「戻る」ボタンから呼び、そのウィンドウを閉じる。
+      // メインプロセスは windowId で該当ウィンドウを特定する。
+      closeViewerWindow: {
+        params: {
+          windowId: string
+        }
+        response: void
+      }
     }
     messages: {}
   }>

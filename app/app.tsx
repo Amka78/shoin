@@ -22,12 +22,14 @@ import { GestureHandlerRootView } from "react-native-gesture-handler"
 import Config from "./config"
 import { useInitialRootStore } from "./models"
 import { AppNavigator, type NavigationStateLike, useNavigationPersistence } from "./navigators"
+import { ViewerWindowRoot } from "./navigators/ViewerWindowNavigator"
 import { ErrorBoundary } from "./screens/ErrorScreen/ErrorBoundary"
-import { gluestackConfig, customFontsToLoad } from "./theme"
-import { logger } from "./utils/logger"
+import { customFontsToLoad, gluestackConfig } from "./theme"
 import { installLogSink } from "./utils/logSink"
+import { logger } from "./utils/logger"
 import * as storage from "./utils/storage"
 import { installWebViewportGuard } from "./utils/webViewportGuard"
+import { isViewerWindow } from "./utils/viewerWindow"
 
 const IS_STORYBOOK_ENABLED = process.env.EXPO_PUBLIC_STORYBOOK_ENABLED === "true"
 
@@ -106,8 +108,15 @@ function App(props: AppProps) {
     isRestored: isNavigationStateRestored,
   } = useNavigationPersistence(
     {
-      load: (key: string) => storage.load(key) as Promise<NavigationStateLike | undefined>,
+      load: (key: string) =>
+        // 別ウィンドウ（viewer）は独自のナビゲーション状態を持たない。
+        // 共有ストレージのメインウィンドウの NAVIGATION_STATE を復元・上書きしないため、
+        // 読み込みは undefined、保存は no-op にする。
+        isViewerWindow()
+          ? Promise.resolve(undefined)
+          : (storage.load(key) as Promise<NavigationStateLike | undefined>),
       save: async (key, value) => {
+        if (isViewerWindow()) return
         await storage.save(key, value)
       },
     },
@@ -157,6 +166,25 @@ function App(props: AppProps) {
       <View style={{ flex: 1 }}>
         <StorybookUI />
       </View>
+    )
+  }
+
+  // 別ウィンドウ（viewer）ではフルアプリ（AppNavigator）を起動しない。
+  // Viewer / PDFViewer の単一画面スタックだけを表示する専用ルートを使う。
+  if (isViewerWindow()) {
+    return (
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          <GluestackUIProvider
+            config={gluestackConfig}
+            colorMode={colorScheme === "dark" ? "dark" : "light"}
+          >
+            <ErrorBoundary catchErrors={Config.catchErrors}>
+              <ViewerWindowRoot />
+            </ErrorBoundary>
+          </GluestackUIProvider>
+        </GestureHandlerRootView>
+      </SafeAreaProvider>
     )
   }
 

@@ -260,6 +260,7 @@ const ar: Translations = {
     shareLinkTooltip: "مشاركة الرابط",
     setStatusTooltip: "تعيين حالة القراءة",
     editWithMihirakiTooltip: "التعديل باستخدام Mihiraki",
+    openInNewWindowTooltip: "فتح في نافذة جديدة",
   },
   mihirakiEdit: {
     title: "التعديل باستخدام Mihiraki",

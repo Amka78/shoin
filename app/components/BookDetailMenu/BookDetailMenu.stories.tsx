@@ -50,6 +50,16 @@ async function playDetailInfoButtonIsShown({ canvasElement }: { canvasElement: H
   await waitFor(() => expect(hasTestId(canvasElement, "book-detail-info-button")).toBe(true))
 }
 
+// 「別ウィンドウで開く」ボタンは onOpenInNewWindow を渡したときだけ描画される。
+async function playNewWindowButtonIsHidden({ canvasElement }: { canvasElement: HTMLElement }) {
+  await waitFor(() => expect(hasTestId(canvasElement, "book-detail-open-button")).toBe(true))
+  expect(hasTestId(canvasElement, "book-detail-new-window-button")).toBe(false)
+}
+
+async function playNewWindowButtonIsShown({ canvasElement }: { canvasElement: HTMLElement }) {
+  await waitFor(() => expect(hasTestId(canvasElement, "book-detail-new-window-button")).toBe(true))
+}
+
 export default {
   title: "BookDetailMenu",
   component: BookDetailMenu,
@@ -104,4 +114,16 @@ export const InfoButtonShownOnList: StoryProps = {
 // 詳細画面・詳細モーダル側：既に詳細なので遷移ボタンを出さない。
 export const InfoButtonHiddenWithoutDetailHandler: StoryProps = {
   play: playDetailInfoButtonIsHidden,
+}
+
+// デスクトップ（Electrobun）側：別ウィンドウで開くハンドラを渡したときだけボタンが出る。
+export const NewWindowButtonShownWithHandler: StoryProps = {
+  args: {
+    onOpenInNewWindow: fn(),
+  },
+  play: playNewWindowButtonIsShown,
+}
+
+export const NewWindowButtonHiddenWithoutHandler: StoryProps = {
+  play: playNewWindowButtonIsHidden,
 }

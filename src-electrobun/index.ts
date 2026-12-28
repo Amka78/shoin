@@ -76,9 +76,13 @@ const logSinkUrl = devServerUrl
 // Electrobun 2.0.5 の Linux では preload に views:// URL を渡しても実行されないため、
 // ビルド済みの preload バンドルを読み込んでインライン JavaScript として渡す。
 // プロキシのポートは起動ごとに変わるので、preload の先頭で注入する。
-const preloadScript = `window.__ELECTROBUN_PROXY_ORIGIN = ${JSON.stringify(localServer.origin)};
+// ウィンドウ ID は別ウィンドウ（viewer）を「戻る」で閉じる際の RPC の宛先特定に使う。
+function buildPreloadScript(windowId: string): string {
+  return `window.__ELECTROBUN_PROXY_ORIGIN = ${JSON.stringify(localServer.origin)};
 window.__LOG_SINK_URL = ${JSON.stringify(logSinkUrl)};
+window.__ELECTROBUN_WINDOW_ID = ${JSON.stringify(windowId)};
 ${readFileSync(join(import.meta.dir, "..", "views", "preload", "index.js"), "utf8")}`
+}
 
 // WebView の localStorage はランダムポート由来の origin 単位なので起動をまたいで
 // 共有できない。アプリ状態（接続設定・選択ライブラリ・ナビゲーションなど）は
@@ -119,6 +123,10 @@ mkdirSync(mihirakiWorkRoot, { recursive: true })
 
 const mihirakiJobs = new Map<string, MihirakiJob>()
 let mihirakiJobSeq = 0
+
+// 別ウィンドウ（viewer）の管理。「戻る」ボタンからの close RPC の宛先特定に使う。
+const viewerWindows = new Map<string, BrowserWindow>()
+let viewerWindowSeq = 0
 
 function mihirakiJobId(): string {
   mihirakiJobSeq += 1
@@ -232,6 +240,46 @@ const rpc = BrowserView.defineRPC<AppRPCType>({
           mihirakiJobs.delete(params.jobId)
         }
       },
+      // 別ウィンドウでの閲覧。ライブラリの本メニューから呼ばれ、既存の
+      // URL deep-link 付きで 2 枚目の BrowserWindow を生成する。
+      openViewerWindow: async ({ libraryId, bookId, format, bookTitle }) => {
+        try {
+          const id = `viewer-${++viewerWindowSeq}`
+          const baseUrl = devServerUrl ?? localServer.appUrl
+          const route = format === "PDF" ? "PDFViewer" : "Viewer"
+          const url =
+            `${baseUrl}?viewerTab=${route}` +
+            `&viewerBookId=${encodeURIComponent(String(bookId))}` +
+            `&viewerLibraryId=${encodeURIComponent(libraryId)}` +
+            `&viewerFormat=${encodeURIComponent(format)}`
+
+          const viewerWindow = new BrowserWindow({
+            title: bookTitle ? `Shoin - ${bookTitle}` : "Shoin",
+            frame: {
+              width: 1200,
+              height: 800,
+            },
+            url,
+            preload: buildPreloadScript(id),
+            rpc,
+          })
+          viewerWindows.set(id, viewerWindow)
+          viewerWindow.on("closed", () => {
+            viewerWindows.delete(id)
+          })
+          return { ok: true }
+        } catch (error) {
+          console.error("[electrobun] openViewerWindow failed", error)
+          return { ok: false }
+        }
+      },
+      closeViewerWindow: async ({ windowId }) => {
+        const viewerWindow = viewerWindows.get(windowId)
+        if (viewerWindow) {
+          viewerWindows.delete(windowId)
+          viewerWindow.close()
+        }
+      },
     },
     messages: {},
   },
@@ -244,7 +292,7 @@ new BrowserWindow({
     height: 800,
   },
   url: devServerUrl ?? localServer.appUrl,
-  preload: preloadScript,
+  preload: buildPreloadScript("main"),
   rpc,
 })
 
