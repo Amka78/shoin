@@ -2,13 +2,14 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs"
 import { join, normalize, sep } from "node:path"
 import { BrowserView, BrowserWindow, Updater, Utils } from "electrobun/bun"
 import { DEFAULT_LOG_SINK_PORT, startLogSink } from "../scripts/logSink"
+import { AppWindowFocusCoordinator } from "./appWindowFocus"
 import {
   CALIBRE_PROXY_PREFIX,
   buildCorsHeaders,
   proxyCalibreRequest,
   resolveCalibreTarget,
 } from "./calibreProxy"
-import { MihirakiJob, type MihirakiEditRequest, type MihirakiJobState } from "./mihiraki"
+import { type MihirakiEditRequest, MihirakiJob, type MihirakiJobState } from "./mihiraki"
 import type { AppRPCType } from "./shared/rpcTypes"
 
 const bundledWebRoot = join(import.meta.dir, "..", "views", "app")
@@ -135,9 +136,17 @@ type DialogWindowEntry = {
   dialogType: string
   params: Record<string, unknown>
   result?: Record<string, unknown>
+  /** ウィンドウが閉じられた（閉じた後は再表示しない） */
+  closed: boolean
+  /** アプリ非アクティブ時にこちらで隠した（親がアクティブに戻ったら再表示する） */
+  hiddenByApp: boolean
 }
 const dialogWindows = new Map<string, DialogWindowEntry>()
 let dialogWindowSeq = 0
+
+// 親ウィンドウの状態（非アクティブ・最小化・非表示）に子ダイアログを追従させる。
+// メインウィンドウ生成後に初期化する（RPC ハンドラはそれ以降にしか呼ばれない）。
+let focusCoordinator: AppWindowFocusCoordinator | null = null
 
 function mihirakiJobId(): string {
   mihirakiJobSeq += 1
@@ -275,7 +284,10 @@ const rpc = BrowserView.defineRPC<AppRPCType>({
             rpc,
           })
           viewerWindows.set(id, viewerWindow)
-          viewerWindow.on("closed", () => {
+          // アプリ内の別ウィンドウがフォーカスされている間は「アプリはアクティブ」と
+          // みなせるよう、フォーカス追跡に加える（ダイアログの誤隠しを防ぐ）。
+          focusCoordinator?.track(viewerWindow)
+          viewerWindow.on("close", () => {
             viewerWindows.delete(id)
           })
           return { ok: true }
@@ -310,16 +322,27 @@ const rpc = BrowserView.defineRPC<AppRPCType>({
               width: 960,
               height: 680,
             },
+            // モーダルなので最小化させない（最小化されると親側の scrim だけが残る）
+            styleMask: { Miniaturizable: false },
             url,
             preload: buildPreloadScript(id),
             rpc,
           })
-          dialogWindows.set(id, { win: dialogWindow, dialogType, params })
+          const entry: DialogWindowEntry = {
+            win: dialogWindow,
+            dialogType,
+            params,
+            closed: false,
+            hiddenByApp: false,
+          }
+          dialogWindows.set(id, entry)
           // ダイアログは最前面で表示し、親は scrim で操作を遮断する（モーダル性のエミュレーション）
           dialogWindow.setAlwaysOnTop(true)
-          dialogWindow.on("closed", () => {
-            const entry = dialogWindows.get(id)
-            if (entry && entry.result === undefined) {
+          // 親が非アクティブ・最小化・非表示になったら隠し、戻ったら再表示する
+          focusCoordinator?.track(dialogWindow)
+          dialogWindow.on("close", () => {
+            entry.closed = true
+            if (entry.result === undefined) {
               // dialogComplete を経ずに閉じられた（✕ボタン等）。親側のポーリングに伝える。
               entry.result = { closedByUser: true }
             }
@@ -359,7 +382,7 @@ const rpc = BrowserView.defineRPC<AppRPCType>({
   },
 })
 
-new BrowserWindow({
+const mainWindow = new BrowserWindow({
   title: "Shoin",
   frame: {
     width: 1200,
@@ -369,6 +392,20 @@ new BrowserWindow({
   preload: buildPreloadScript("main"),
   rpc,
 })
+
+// 親ウィンドウが閉じられたら子ウィンドウも閉じる（子が残ると
+// exitOnLastWindowClosed まで終了できず、孤児ウィンドウが残る）。
+mainWindow.on("close", () => {
+  for (const entry of dialogWindows.values()) {
+    if (!entry.closed) entry.win.close()
+  }
+  for (const viewerWindow of viewerWindows.values()) {
+    viewerWindow.close()
+  }
+})
+
+// 子ダイアログを親ウィンドウの非アクティブ・最小化・非表示に追従させる。
+focusCoordinator = new AppWindowFocusCoordinator(mainWindow, () => dialogWindows.values())
 
 async function checkForUpdates(): Promise<void> {
   try {
