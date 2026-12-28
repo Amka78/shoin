@@ -331,6 +331,10 @@ vi.doMock("mobx-react-lite", () => ({
 
 vi.doMock("react-native", () => ({
   Platform: { OS: "ios" },
+  StyleSheet: {
+    create: (styles: Record<string, unknown>) => styles,
+  },
+  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   useWindowDimensions: () => ({ fontScale: 1, height: 800, scale: 1, width: 200 }),
 }))
 

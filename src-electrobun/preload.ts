@@ -87,3 +87,28 @@ type OpenViewerWindowParams = AppRPCType["bun"]["requests"]["openViewerWindow"][
 ;(globalThis as any).__electrobunCloseViewerWindow = async (windowId: string): Promise<void> => {
   await electroview.rpc.request.closeViewerWindow({ windowId })
 }
+
+// ── ダイアログの子ウィンドウ表示 ─────────────────────────────────────────
+// ライブラリ行の「編集」等からモーダルを子ウィンドウで表示する。
+type OpenDialogWindowParams = AppRPCType["bun"]["requests"]["openDialogWindow"]["params"]
+type DialogPollResult = AppRPCType["bun"]["requests"]["dialogPollResult"]["response"]
+type DialogGetParamsResult = AppRPCType["bun"]["requests"]["dialogGetParams"]["response"]
+
+;(globalThis as any).__electrobunOpenDialogWindow = async (
+  params: OpenDialogWindowParams,
+): Promise<{ ok: boolean; dialogId?: string }> => electroview.rpc.request.openDialogWindow(params)
+
+;(globalThis as any).__electrobunDialogPollResult = async (
+  dialogId: string,
+): Promise<DialogPollResult> => electroview.rpc.request.dialogPollResult({ dialogId })
+
+;(globalThis as any).__electrobunDialogGetParams = async (
+  windowId: string,
+): Promise<DialogGetParamsResult> => electroview.rpc.request.dialogGetParams({ windowId })
+
+;(globalThis as any).__electrobunDialogComplete = async (
+  windowId: string,
+  result?: Record<string, unknown>,
+): Promise<void> => {
+  await electroview.rpc.request.dialogComplete({ windowId, result })
+}

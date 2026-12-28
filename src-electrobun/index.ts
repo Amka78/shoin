@@ -128,6 +128,17 @@ let mihirakiJobSeq = 0
 const viewerWindows = new Map<string, BrowserWindow>()
 let viewerWindowSeq = 0
 
+// ダイアログの子ウィンドウの管理。開いた側（親）は dialogPollResult で完了を
+// ポーリングするため、closed 後も result が確定するまでエントリを保持する。
+type DialogWindowEntry = {
+  win: BrowserWindow
+  dialogType: string
+  params: Record<string, unknown>
+  result?: Record<string, unknown>
+}
+const dialogWindows = new Map<string, DialogWindowEntry>()
+let dialogWindowSeq = 0
+
 function mihirakiJobId(): string {
   mihirakiJobSeq += 1
   return `${Date.now()}-${mihirakiJobSeq}`
@@ -279,6 +290,69 @@ const rpc = BrowserView.defineRPC<AppRPCType>({
           viewerWindows.delete(windowId)
           viewerWindow.close()
         }
+      },
+      // ── ダイアログの子ウィンドウ表示 ──────────────────────────────────
+      // ライブラリ行の「編集」等から 2 枚目の BrowserWindow を生成する。
+      // ウィンドウ側は ?dialog=...&windowId=... の deep-link で DialogWindowRoot を
+      // 起動し、dialogGetParams で引数を受け取ってモーダルを直接描画する。
+      openDialogWindow: async ({ dialogType, params }) => {
+        try {
+          const id = `dialog-${++dialogWindowSeq}`
+          const baseUrl = devServerUrl ?? localServer.appUrl
+          const url =
+            `${baseUrl}?dialog=${encodeURIComponent(dialogType)}` +
+            `&windowId=${encodeURIComponent(id)}`
+          const bookTitle = typeof params.bookTitle === "string" ? params.bookTitle : ""
+
+          const dialogWindow = new BrowserWindow({
+            title: bookTitle ? `Shoin - ${bookTitle}` : "Shoin",
+            frame: {
+              width: 960,
+              height: 680,
+            },
+            url,
+            preload: buildPreloadScript(id),
+            rpc,
+          })
+          dialogWindows.set(id, { win: dialogWindow, dialogType, params })
+          // ダイアログは最前面で表示し、親は scrim で操作を遮断する（モーダル性のエミュレーション）
+          dialogWindow.setAlwaysOnTop(true)
+          dialogWindow.on("closed", () => {
+            const entry = dialogWindows.get(id)
+            if (entry && entry.result === undefined) {
+              // dialogComplete を経ずに閉じられた（✕ボタン等）。親側のポーリングに伝える。
+              entry.result = { closedByUser: true }
+            }
+          })
+          return { ok: true, dialogId: id }
+        } catch (error) {
+          console.error("[electrobun] openDialogWindow failed", error)
+          return { ok: false }
+        }
+      },
+      // ダイアログウィンドウの完了状態のポーリング。done を返した時点で破棄する。
+      dialogPollResult: async ({ dialogId }) => {
+        const entry = dialogWindows.get(dialogId)
+        if (!entry) {
+          return { status: "done", result: { closedByUser: true } }
+        }
+        if (entry.result !== undefined) {
+          dialogWindows.delete(dialogId)
+          return { status: "done", result: entry.result }
+        }
+        return { status: "open" }
+      },
+      // ダイアログウィンドウ自身が起動後に自分のパラメータを取得する。
+      dialogGetParams: async ({ windowId }) => {
+        const entry = dialogWindows.get(windowId)
+        return { params: entry?.params ?? null }
+      },
+      // ダイアログウィンドウ自身が保存・キャンセル完了時に呼ぶ。result を登録して閉じる。
+      dialogComplete: async ({ windowId, result = {} }) => {
+        const entry = dialogWindows.get(windowId)
+        if (!entry) return
+        entry.result = result
+        entry.win.close()
       },
     },
     messages: {},

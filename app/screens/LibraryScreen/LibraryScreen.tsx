@@ -30,7 +30,9 @@ import type { ApppNavigationProp } from "@/navigators/types"
 import { api } from "@/services/api"
 import { deleteCachedBookImages } from "@/utils/bookImageCache"
 import { getGridCoverSize, getGridNumColumns } from "@/utils/coverSize"
+import { isElectrobun } from "@/utils/electrobunBridge"
 import { getNextLibraryViewMode, normalizeLibraryViewMode } from "@/utils/libraryViewMode"
+import { openDialogInNewWindow } from "@/utils/openDialogInNewWindow"
 import { canEditWithMihiraki, openMihirakiEdit } from "@/utils/openMihirakiEdit"
 import { openViewerInNewWindow } from "@/utils/openViewerInNewWindow"
 import { perfLog, perfNow } from "@/utils/perf"
@@ -41,6 +43,8 @@ import { type FC, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useS
 import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  StyleSheet,
+  View,
   useWindowDimensions,
 } from "react-native"
 import { LibraryBookList } from "./LibraryBookList"
@@ -182,6 +186,8 @@ export const LibraryScreen: FC = observer(() => {
   const [itemCalibreOperators, setItemCalibreOperators] = useState<
     Record<string, CalibreFieldOperator>
   >({})
+  /** 編集モーダルを子ウィンドウ（Electrobun）で開いている間、親への操作を遮断するスクリム */
+  const [editDialogScrim, setEditDialogScrim] = useState(false)
 
   const convergenceHook = useConvergence()
   const window = useWindowDimensions()
@@ -552,6 +558,31 @@ export const LibraryScreen: FC = observer(() => {
   const editBookForRow = useLatestCallback(
     async (bookId: number, imageUrl: string, imageHeaders: Record<string, string> | undefined) => {
       if (!(await selectBookForAction(bookId))) return
+      // デスクトップ（Electrobun）では、編集モーダルを子ウィンドウ（2 枚目 BrowserWindow）で開く。
+      // 開いている間は親をスクリムで遮断し、完了後に一覧を再取得して保存内容を反映する。
+      if (isElectrobun()) {
+        const library = calibreRootStore.selectedLibrary
+        const book = library?.selectedBook
+        if (!library || !book) return
+        setEditDialogScrim(true)
+        try {
+          await openDialogInNewWindow({
+            dialogType: "BookEditModal",
+            params: {
+              libraryId: library.id,
+              bookId: book.id,
+              imageUrl,
+              imageHeaders,
+              bookTitle: book.metaData?.title ?? "",
+            },
+          })
+        } finally {
+          setEditDialogScrim(false)
+        }
+        // 子ウィンドウのストアは親と非共有のため、一覧（pubdate 等）を再取得して最新化する
+        await onSearch(headerSearchText)
+        return
+      }
       if (convergenceHook.isLarge) {
         modal.openModal("BookEditModal", { imageUrl, imageHeaders })
       } else {
@@ -1063,6 +1094,22 @@ export const LibraryScreen: FC = observer(() => {
       ) : (
         LibraryCore
       )}
+      {/* 編集モーダルを子ウィンドウ（Electrobun）で開いている間、親への操作を遮断する */}
+      {editDialogScrim ? (
+        <View pointerEvents="auto" style={styles.editDialogScrim} testID="editDialogScrim" />
+      ) : null}
     </Box>
   )
+})
+
+const styles = StyleSheet.create({
+  editDialogScrim: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0, 0, 0, 0.4)",
+    zIndex: 10,
+  },
 })

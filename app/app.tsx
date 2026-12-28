@@ -22,14 +22,16 @@ import { GestureHandlerRootView } from "react-native-gesture-handler"
 import Config from "./config"
 import { useInitialRootStore } from "./models"
 import { AppNavigator, type NavigationStateLike, useNavigationPersistence } from "./navigators"
+import { DialogWindowRoot } from "./navigators/DialogWindowNavigator"
 import { ViewerWindowRoot } from "./navigators/ViewerWindowNavigator"
 import { ErrorBoundary } from "./screens/ErrorScreen/ErrorBoundary"
 import { customFontsToLoad, gluestackConfig } from "./theme"
+import { isDialogWindow } from "./utils/dialogWindow"
 import { installLogSink } from "./utils/logSink"
 import { logger } from "./utils/logger"
 import * as storage from "./utils/storage"
-import { installWebViewportGuard } from "./utils/webViewportGuard"
 import { isViewerWindow } from "./utils/viewerWindow"
+import { installWebViewportGuard } from "./utils/webViewportGuard"
 
 const IS_STORYBOOK_ENABLED = process.env.EXPO_PUBLIC_STORYBOOK_ENABLED === "true"
 
@@ -97,6 +99,31 @@ interface AppProps {
 }
 
 /**
+ * 別ウィンドウ（viewer / ダイアログ）専用ルート共通のプロバイダ群。
+ * フルアプリ（AppNavigator）と同じテーマ・エラーバウンダリを適用する。
+ */
+function SubWindowProviders({
+  colorScheme,
+  children,
+}: {
+  colorScheme: ReturnType<typeof useColorScheme>
+  children: React.ReactNode
+}) {
+  return (
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <GluestackUIProvider
+          config={gluestackConfig}
+          colorMode={colorScheme === "dark" ? "dark" : "light"}
+        >
+          <ErrorBoundary catchErrors={Config.catchErrors}>{children}</ErrorBoundary>
+        </GluestackUIProvider>
+      </GestureHandlerRootView>
+    </SafeAreaProvider>
+  )
+}
+
+/**
  * This is the root component of our app.
  */
 function App(props: AppProps) {
@@ -109,14 +136,14 @@ function App(props: AppProps) {
   } = useNavigationPersistence(
     {
       load: (key: string) =>
-        // 別ウィンドウ（viewer）は独自のナビゲーション状態を持たない。
+        // 別ウィンドウ（viewer / ダイアログ）は独自のナビゲーション状態を持たない。
         // 共有ストレージのメインウィンドウの NAVIGATION_STATE を復元・上書きしないため、
         // 読み込みは undefined、保存は no-op にする。
-        isViewerWindow()
+        isViewerWindow() || isDialogWindow()
           ? Promise.resolve(undefined)
           : (storage.load(key) as Promise<NavigationStateLike | undefined>),
       save: async (key, value) => {
-        if (isViewerWindow()) return
+        if (isViewerWindow() || isDialogWindow()) return
         await storage.save(key, value)
       },
     },
@@ -173,18 +200,19 @@ function App(props: AppProps) {
   // Viewer / PDFViewer の単一画面スタックだけを表示する専用ルートを使う。
   if (isViewerWindow()) {
     return (
-      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-        <GestureHandlerRootView style={{ flex: 1 }}>
-          <GluestackUIProvider
-            config={gluestackConfig}
-            colorMode={colorScheme === "dark" ? "dark" : "light"}
-          >
-            <ErrorBoundary catchErrors={Config.catchErrors}>
-              <ViewerWindowRoot />
-            </ErrorBoundary>
-          </GluestackUIProvider>
-        </GestureHandlerRootView>
-      </SafeAreaProvider>
+      <SubWindowProviders colorScheme={colorScheme}>
+        <ViewerWindowRoot />
+      </SubWindowProviders>
+    )
+  }
+
+  // ダイアログの子ウィンドウ（?dialog=...&windowId=...）でもフルアプリを起動しない。
+  // DialogWindowRoot が指定モーダル（BookEditModal 等）を直接描画する。
+  if (isDialogWindow()) {
+    return (
+      <SubWindowProviders colorScheme={colorScheme}>
+        <DialogWindowRoot />
+      </SubWindowProviders>
     )
   }
 
