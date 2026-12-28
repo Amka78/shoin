@@ -18,6 +18,7 @@ let capturedOnUploadFormat:
   | ((params: { targetFormat?: string }) => Promise<{ success: boolean; format?: string }>)
   | undefined
 let capturedImageUploaderProps: Record<string, unknown> | undefined
+let capturedRootProps: Record<string, unknown> | undefined
 
 const reactNativeMockFactory = () => ({
   ...((global as { __reactNativeMock?: Record<string, unknown> }).__reactNativeMock ?? {}),
@@ -47,7 +48,9 @@ vi.doMock("@/components", () => ({
       {children ?? tx}
     </button>
   ),
-  Heading: ({ children, tx }: { children?: ReactNode; tx?: string }) => <div>{children ?? tx}</div>,
+  Heading: ({ children, tx }: { children?: ReactNode; tx?: string }) => (
+    <div data-testid="modal-title">{children ?? tx}</div>
+  ),
   HStack: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   FormImageUploader: (props: Record<string, unknown>) => {
     capturedImageUploaderProps = props
@@ -76,7 +79,9 @@ vi.doMock("./CloseButton", () => ({
 }))
 
 vi.doMock("./Header", () => ({
-  Header: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  Header: ({ children }: { children?: ReactNode }) => (
+    <div data-testid="modal-header">{children}</div>
+  ),
 }))
 
 vi.doMock("./ModalFooter", () => ({
@@ -84,7 +89,10 @@ vi.doMock("./ModalFooter", () => ({
 }))
 
 vi.doMock("./Root", () => ({
-  Root: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  Root: ({ children, ...props }: { children?: ReactNode }) => {
+    capturedRootProps = props
+    return <div>{children}</div>
+  },
 }))
 
 vi.doMock("@/models", () => ({
@@ -130,6 +138,7 @@ describe("BookEditModal", () => {
     vi.clearAllMocks()
     capturedOnUploadFormat = undefined
     capturedImageUploaderProps = undefined
+    capturedRootProps = undefined
   })
 
   test("params.imageHeaders が FormImageUploader に渡る", () => {
@@ -155,6 +164,56 @@ describe("BookEditModal", () => {
       defaultValue: "http://calibre/get/thumb/1/lib?sz=300x400",
       headers: { Authorization: "Digest abc123" },
     })
+  })
+
+  test("通常表示ではタイトルと閉じるボタンを表示する", () => {
+    const { getByTestId } = render(
+      <BookEditModalTemplate
+        modal={
+          {
+            params: {
+              selectedBook: createBook(),
+              fieldMetadataList: new Map(),
+              tagBrowser: [],
+              onOKPress: vi.fn(),
+            },
+            closeModal: vi.fn(),
+          } as never
+        }
+      />,
+    )
+
+    expect(getByTestId("modal-header")).toBeDefined()
+    expect(getByTestId("modal-title")).toBeDefined()
+    expect(getByTestId("close-button")).toBeDefined()
+    expect(capturedRootProps).toMatchObject({ width: "94%", maxWidth: 960, maxHeight: "92%" })
+  })
+
+  test("子ウィンドウ表示ではタイトルと閉じるボタンを出さずウィンドウ全体を埋める", () => {
+    const { queryByTestId, getByTestId } = render(
+      <BookEditModalTemplate
+        presentation="window"
+        modal={
+          {
+            params: {
+              selectedBook: createBook(),
+              fieldMetadataList: new Map(),
+              tagBrowser: [],
+              onOKPress: vi.fn(),
+            },
+            closeModal: vi.fn(),
+          } as never
+        }
+      />,
+    )
+
+    expect(queryByTestId("modal-header")).toBeNull()
+    expect(queryByTestId("modal-title")).toBeNull()
+    expect(queryByTestId("close-button")).toBeNull()
+    // 保存・キャンセルはウィンドウ内のフッターに残る
+    expect(getByTestId("common.ok")).toBeDefined()
+    expect(getByTestId("common.cancel")).toBeDefined()
+    expect(capturedRootProps).toMatchObject({ fillWindow: true })
   })
 
   test("dirty もアップロード予定もなければ OK は押せない", () => {

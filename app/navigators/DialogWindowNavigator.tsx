@@ -18,6 +18,8 @@ type BookEditDialogModal = ComponentType<{
     }
     closeModal: () => void
   }
+  /** タイトル・閉じるボタンを出さず、ウィンドウ全体をモーダルで埋める。 */
+  presentation?: "window"
 }>
 
 /**
@@ -154,7 +156,9 @@ export const DialogWindowRoot = observer(function DialogWindowRoot() {
     <View
       style={[styles.root, { backgroundColor: colorScheme === "dark" ? "#1c1c1e" : "#f2f2f7" }]}
     >
-      <DialogBookEditModal modal={modal} />
+      {/* 子ウィンドウではウィンドウ自体がモーダルなので、タイトル・閉じるボタンを
+          出さずにウィンドウ全体をモーダルで埋める。 */}
+      <DialogBookEditModal modal={modal} presentation="window" />
     </View>
   )
 })
