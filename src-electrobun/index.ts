@@ -11,6 +11,14 @@ import {
 } from "./calibreProxy"
 import { type MihirakiEditRequest, MihirakiJob, type MihirakiJobState } from "./mihiraki"
 import type { AppRPCType } from "./shared/rpcTypes"
+import {
+  DEFAULT_WINDOW_HEIGHT,
+  DEFAULT_WINDOW_WIDTH,
+  type WindowSize,
+  createWindowStateWriter,
+  isUsableWindowSize,
+  parseWindowSize,
+} from "./windowState"
 
 const bundledWebRoot = join(import.meta.dir, "..", "views", "app")
 
@@ -117,7 +125,26 @@ async function storageWrite(key: string, value: string): Promise<void> {
   }
 }
 
-// ── Mihiraki 連携ジョブ ──────────────────────────────────────────────────────
+// ── メインウィンドウの大きさ ────────────────────────────────────────────────
+// 起動をまたいで同じ大きさで開けるよう、resize の結果を保存する。
+const windowStatePath = join(Utils.paths.appData, "com.electrobun.shoin", "window-state.json")
+
+function readSavedWindowSize(): WindowSize | null {
+  try {
+    if (!existsSync(windowStatePath)) return null
+    return parseWindowSize(readFileSync(windowStatePath, "utf8"))
+  } catch (error) {
+    console.error("[electrobun] window state read failed", error)
+    return null
+  }
+}
+
+const windowState = createWindowStateWriter((raw) => {
+  void Bun.write(windowStatePath, raw).catch((error) => {
+    console.error("[electrobun] window state write failed", error)
+  })
+})
+
 // 作業ルートは書院のユーザーデータ領域の下。書き戻し成功・キャンセル時に削除する。
 const mihirakiWorkRoot = join(Utils.paths.appData, "com.electrobun.shoin", "mihiraki-work")
 mkdirSync(mihirakiWorkRoot, { recursive: true })
@@ -382,20 +409,51 @@ const rpc = BrowserView.defineRPC<AppRPCType>({
   },
 })
 
+const savedWindowSize = readSavedWindowSize()
+
 const mainWindow = new BrowserWindow({
   title: "Shoin",
-  frame: {
-    width: 1200,
-    height: 800,
+  frame: savedWindowSize ?? {
+    width: DEFAULT_WINDOW_WIDTH,
+    height: DEFAULT_WINDOW_HEIGHT,
   },
   url: devServerUrl ?? localServer.appUrl,
   preload: buildPreloadScript("main"),
   rpc,
 })
 
+function isMaximizedOrFullScreen(): boolean {
+  try {
+    return mainWindow.isMaximized() || mainWindow.isFullScreen()
+  } catch {
+    return false
+  }
+}
+
+function rememberMainWindowSize(size: WindowSize): void {
+  // 起動直後の resize は 0x0 を報告することがあるため、実サイズのみ扱う
+  if (!isUsableWindowSize(size)) return
+  // 最大化・全画面時のサイズを通常サイズとして保存すると、次回起動が
+  // 「画面いっぱいの通常ウィンドウ」になってしまうため保存しない。
+  if (isMaximizedOrFullScreen()) return
+  windowState.remember(size)
+}
+
+mainWindow.on("resize", (event) => {
+  rememberMainWindowSize((event as { data: WindowSize }).data)
+})
+
 // 親ウィンドウが閉じられたら子ウィンドウも閉じる（子が残ると
 // exitOnLastWindowClosed まで終了できず、孤児ウィンドウが残る）。
 mainWindow.on("close", () => {
+  // ドラッグ直後に終了しても最後の大きさが残るよう、保留分を書き切る
+  try {
+    const { width, height } = mainWindow.getFrame()
+    rememberMainWindowSize({ width, height })
+  } catch (error) {
+    console.error("[electrobun] window size capture failed", error)
+  }
+  windowState.flush()
   for (const entry of dialogWindows.values()) {
     if (!entry.closed) entry.win.close()
   }
