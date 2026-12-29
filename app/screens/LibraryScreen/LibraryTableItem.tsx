@@ -3,6 +3,7 @@ import {
   type BookDetailMenuProps,
   Box,
   Checkbox,
+  DateTimePicker,
   HStack,
   IconButton,
   Image,
@@ -112,6 +113,7 @@ type LibraryTableDraft = {
   title: string
   authors: string[]
   publisher: string | null
+  pubdate: string | null
   series: string | null
   seriesIndex: number | null
   tags: string[]
@@ -551,6 +553,9 @@ export const LibraryTableItem = observer(function LibraryTableItem({
     }, 600)
   }
 
+  // 日付の表示形式は Calibre のフィールドメタデータ（display.dateFormat）に従う
+  const pubdateDateFormat = fieldMetadataList?.get("pubdate")?.display?.dateFormat ?? "yyyy-MM-dd"
+
   return (
     <VStack
       style={[
@@ -735,18 +740,19 @@ export const LibraryTableItem = observer(function LibraryTableItem({
         ) : null}
         {isVisible("pubdate") ? (
           <Box style={[styles.pubdateCell, { width: columnWidths.pubdate }]}>
+            {/* BookEdit の日付欄と同じ DateTimePicker を、セル幅に合わせた sm レイアウトで使う */}
             <Input size="sm">
-              <InputField
+              <DateTimePicker
                 value={pubdate}
-                onChangeText={setPubdate}
-                onBlur={handleSave}
-                onSubmitEditing={handleSave}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    handleSave()
-                  }
-                }}
+                dateFormat={pubdateDateFormat}
+                size="sm"
                 testID={`library-table-pubdate-${book.id}`}
+                onChange={(date) => {
+                  const next = date ?? ""
+                  setPubdate(next)
+                  // カレンダーでの確定はその場で保存する（他の列は blur / Enter で保存）
+                  void saveMetadata({ pubdate: normalizeNullableText(next) })
+                }}
               />
             </Input>
           </Box>

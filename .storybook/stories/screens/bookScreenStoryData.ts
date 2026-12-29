@@ -64,6 +64,7 @@ const sampleBook: BookSnapshotIn = {
     title: "Book Title",
     uuid: "sample-uuid",
     selectedFormat: "EPUB",
+    pubdate: "2023-12-10T00:00:00+00:00",
     rating: 8,
     languages: ["en", "ja"],
     langNames: {
@@ -156,6 +157,21 @@ const sampleFieldMetadataList: Record<string, FieldMetadataSnapshot> = {
     kind: "field",
     label: "formats",
     searchTerms: ["formats"],
+  },
+  // 日付欄（BookEdit では DateTimePicker をインライン表示する）
+  pubdate: {
+    name: "Published",
+    datatype: "datetime",
+    display: {
+      dateFormat: "yyyy-MM-dd",
+    },
+    isCategory: false,
+    isCustom: false,
+    isEditable: true,
+    isCsp: false,
+    kind: "field",
+    label: "pubdate",
+    searchTerms: ["pubdate"],
   },
   rating: {
     name: "Rating",

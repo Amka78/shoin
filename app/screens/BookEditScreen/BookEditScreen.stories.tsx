@@ -122,6 +122,29 @@ export const Basic: Story = {
   },
 }
 
+// 日付欄（raw な <input type="date">）の文字色がブラウザ既定の黒ではなく、
+// 同じ画面の他の入力欄（InputField）と同じ色で描画されること。
+export const DateFieldColor: Story = {
+  play: async ({ canvasElement }) => {
+    await playFieldsVisible({ canvasElement })
+    const dateInput = canvasElement.querySelector<HTMLInputElement>('input[type="date"]')
+    if (!dateInput) {
+      throw new Error("BookEdit の日付入力が見つからない")
+    }
+    const textInput = Array.from(canvasElement.querySelectorAll("input")).find(
+      (element) => element.type !== "date",
+    )
+    if (!textInput) {
+      throw new Error("比較対象の入力欄が見つからない")
+    }
+    const dateColor = getComputedStyle(dateInput).color
+    const textColor = getComputedStyle(textInput).color
+    if (dateColor !== textColor) {
+      throw new Error(`日付欄の文字色が他の入力欄と揃っていない: ${dateColor} != ${textColor}`)
+    }
+  },
+}
+
 export const NavRowsVisible: Story = {
   play: async ({ canvasElement }) => {
     await playNavRowVisible({ canvasElement })

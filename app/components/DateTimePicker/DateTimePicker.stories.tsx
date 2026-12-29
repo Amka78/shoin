@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react"
 import React from "react"
+import { expect } from "storybook/test"
 import { withComponentHolder } from "../../../.storybook/stories/ComponentHolder"
 import { DateTimePicker } from "./DateTimePicker"
 
@@ -18,4 +19,29 @@ export default {
 
 type CheckboxStory = StoryObj<typeof DateTimePicker>
 
-export const Basic: CheckboxStory = {}
+function getDateInput(canvasElement: HTMLElement): HTMLInputElement {
+  const input = canvasElement.querySelector<HTMLInputElement>("input[type='date']")
+  if (!input) throw new Error("date input not found")
+  return input
+}
+
+export const Basic: CheckboxStory = {
+  play: async ({ canvasElement }) => {
+    const input = getDateInput(canvasElement)
+    await expect(input.value).toBe("2024-06-15")
+
+    // raw な <input> は gluestack のスタイルを継承せず、以前はブラウザ既定の黒のまま
+    // だった。テーマのトークン色（$textLight900 / $textDark50）になっていることを確認する。
+    const color = getComputedStyle(input).color
+    await expect(["rgb(38, 38, 38)", "rgb(245, 245, 245)"]).toContain(color)
+  },
+}
+
+export const Compact: CheckboxStory = {
+  args: { size: "sm" },
+  play: async ({ canvasElement }) => {
+    const input = getDateInput(canvasElement)
+    // テーブルのセル向けの sm レイアウトでは文字を小さくする
+    await expect(getComputedStyle(input).fontSize).toBe("14px")
+  },
+}

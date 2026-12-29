@@ -1,7 +1,8 @@
-import { findByTestId, fireEvent } from "@testing-library/react"
-import type { Meta, StoryObj } from "@storybook/react"
 import { RootStoreModel } from "@/models"
 import { api } from "@/services/api"
+import type { Meta, StoryObj } from "@storybook/react"
+import { findByTestId, fireEvent } from "@testing-library/react"
+import { expect } from "storybook/test"
 import { withComponentHolder } from "../../../.storybook/stories/ComponentHolder"
 import { LibraryTableItem } from "./LibraryTableItem"
 
@@ -178,5 +179,30 @@ export const PasteAuthors: LibraryTableItemStory = {
       field: "authors",
       expectedValue: "Ada Lovelace",
     })
+  },
+}
+
+// 日付セルは BookEdit と同じ DateTimePicker（カレンダー）で編集し、選択と同時に保存する。
+export const EditPubdate: LibraryTableItemStory = {
+  render: renderTableItemStory,
+  play: async ({ canvasElement }) => {
+    installEditBookMock()
+
+    const input = (await findByTestId(canvasElement, "library-table-pubdate-1")) as HTMLInputElement
+    await expect(input.type).toBe("date")
+    // 文字色がブラウザ既定（黒）ではなく、他の入力欄と同じテーマ色になっている
+    await expect(["rgb(38, 38, 38)", "rgb(245, 245, 245)"]).toContain(getComputedStyle(input).color)
+
+    // カレンダーでの選択を模して yyyy-MM-dd を入れる（Enter 不要で保存される）
+    fireEvent.change(input, { target: { value: "1965-08-01" } })
+
+    const call = await waitForEditBookCall(
+      (candidate) => candidate.changes.pubdate === "1965-08-01T00:00:00.000Z",
+    )
+    if (call.libraryId !== "library-1" || call.bookId !== 1) {
+      throw new Error(
+        `pubdate auto-save: unexpected target library/book (library="${call.libraryId}", book=${call.bookId})`,
+      )
+    }
   },
 }

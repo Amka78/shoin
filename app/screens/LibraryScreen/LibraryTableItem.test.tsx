@@ -86,6 +86,26 @@ const componentsMock = {
   ),
   Image: () => <img alt="" />,
   Input: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  // 実装（DateTimePicker.web）と同じ契約: 表示は ISO の日付部分、変更時は ISO 文字列を返す
+  DateTimePicker: ({
+    onChange,
+    testID,
+    value,
+  }: {
+    onChange?: (date?: string) => void
+    testID?: string
+    value?: string
+  }) => (
+    <input
+      data-testid={testID}
+      onChange={(event) => {
+        const text = (event.target as HTMLInputElement).value
+        onChange?.(text === "" ? undefined : new Date(text).toISOString())
+      }}
+      type="date"
+      value={value ? value.split("T")[0] : ""}
+    />
+  ),
   InputField: ({
     onBlur,
     onChangeText,
@@ -445,11 +465,12 @@ describe("LibraryTableItem", () => {
       />,
     )
 
-    const pubdateInput = screen.getByTestId("library-table-pubdate-1")
-    expect((pubdateInput as HTMLInputElement).value).toBe("1965-01-01T00:00:00+00:00")
+    const pubdateInput = screen.getByTestId("library-table-pubdate-1") as HTMLInputElement
+    expect(pubdateInput.type).toBe("date")
+    expect(pubdateInput.value).toBe("1965-01-01")
 
-    fireEvent.change(pubdateInput, { target: { value: "1965-08-01T00:00:00+00:00" } })
-    fireEvent.keyDown(pubdateInput, { key: "Enter" })
+    // カレンダーで日付を選ぶと、その場で保存される（Enter 不要）
+    fireEvent.change(pubdateInput, { target: { value: "1965-08-01" } })
 
     await waitFor(() => {
       expect(update).toHaveBeenCalledWith(
@@ -457,7 +478,7 @@ describe("LibraryTableItem", () => {
         {
           authors: ["Author One"],
           publisher: "Ace",
-          pubdate: "1965-08-01T00:00:00+00:00",
+          pubdate: "1965-08-01T00:00:00.000Z",
           series: "Dune",
           seriesIndex: null,
           tags: ["Sci-Fi"],
