@@ -1,6 +1,6 @@
 import { Button } from "@/components"
-import { findByText, fireEvent } from "@testing-library/react"
 import type { Meta, StoryObj } from "@storybook/react"
+import { findByText, fireEvent } from "@testing-library/react"
 import { ModalState, useModal } from "react-native-modalfy"
 import { ComponentHolder } from "../../../.storybook/stories/ComponentHolder"
 import type { ModalStackParams } from "./Types"

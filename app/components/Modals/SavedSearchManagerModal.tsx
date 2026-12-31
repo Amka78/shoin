@@ -63,9 +63,10 @@ export const SavedSearchManagerModal = observer((props: SavedSearchManagerModalP
                   onPress={() =>
                     props.modal.openModal("ConfirmModal", {
                       titleTx: "savedSearchManager.deleteConfirmTitle",
-                      message: translate("savedSearchManager.deleteConfirmMessage", {
-                        name: s.name,
-                      }) ?? undefined,
+                      message:
+                        translate("savedSearchManager.deleteConfirmMessage", {
+                          name: s.name,
+                        }) ?? undefined,
                       onOKPress: () => library?.removeSavedSearch(s.name),
                     })
                   }

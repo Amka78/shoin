@@ -97,11 +97,7 @@ export const SaveSearchModal = observer((props: SaveSearchModalProps) => {
       </Body>
       <Footer>
         <Button onPress={save} tx="common.save" testID="save-search-ok" />
-        <Button
-          onPress={() => props.modal.closeModal()}
-          tx="common.cancel"
-          marginLeft={"$1"}
-        />
+        <Button onPress={() => props.modal.closeModal()} tx="common.cancel" marginLeft={"$1"} />
       </Footer>
     </Root>
   )

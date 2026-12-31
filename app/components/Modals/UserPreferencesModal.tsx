@@ -2,7 +2,6 @@ import { Button, Heading, InputField, Text } from "@/components"
 import { type MessageKey, translate } from "@/i18n"
 import { useStores } from "@/models"
 import { usePalette } from "@/theme"
-import { isElectrobun } from "@/utils/electrobunBridge"
 import {
   COVER_SIZE_BREAKPOINTS,
   COVER_SIZE_DEFAULT_CUSTOM,
@@ -11,6 +10,7 @@ import {
   type CoverSizeBreakpoint,
   type CoverSizeMode,
 } from "@/utils/coverSize"
+import { isElectrobun } from "@/utils/electrobunBridge"
 import { HStack, Input, Switch, VStack } from "@gluestack-ui/themed"
 import { observer } from "mobx-react-lite"
 import { useState } from "react"

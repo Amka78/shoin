@@ -1,13 +1,13 @@
 import { Button, Heading, Text } from "@/components"
+import { translate } from "@/i18n"
+import { HStack, Input, InputField, ScrollView, VStack } from "@gluestack-ui/themed"
+import React, { useState } from "react"
+import type { ModalComponentProp } from "react-native-modalfy"
 import { Body } from "./Body"
 import { CloseButton } from "./CloseButton"
 import { Header } from "./Header"
 import { Footer } from "./ModalFooter"
 import { Root } from "./Root"
-import { translate } from "@/i18n"
-import { HStack, Input, InputField, ScrollView, VStack } from "@gluestack-ui/themed"
-import React, { useState } from "react"
-import type { ModalComponentProp } from "react-native-modalfy"
 import type { ModalStackParams } from "./Types"
 
 export type AnnotationModalProps = ModalComponentProp<ModalStackParams, void, "AnnotationModal">

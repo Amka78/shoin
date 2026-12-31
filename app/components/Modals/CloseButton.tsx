@@ -1,6 +1,6 @@
+import { usePalette } from "@/theme"
 import { ModalCloseButton } from "@gluestack-ui/themed"
 import type { ComponentProps } from "react"
-import { usePalette } from "@/theme"
 import { MaterialCommunityIcon } from "../MaterialCommunityIcon/MaterialCommunityIcon"
 
 export type CloseButtonProps = ComponentProps<typeof ModalCloseButton>

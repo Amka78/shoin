@@ -1,13 +1,13 @@
 import { Button, Heading, Text } from "@/components"
 import { useStores } from "@/models"
 import {
+  type MihirakiEditStatus,
   mihirakiEditCancel,
   mihirakiEditStart,
   mihirakiEditStatus,
   mihirakiEditWriteBack,
-  type MihirakiEditStatus,
 } from "@/utils/electrobunBridge"
-import { HStack, Spinner, ScrollView, VStack } from "@gluestack-ui/themed"
+import { HStack, ScrollView, Spinner, VStack } from "@gluestack-ui/themed"
 import { observer } from "mobx-react-lite"
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { ModalComponentProp } from "react-native-modalfy"

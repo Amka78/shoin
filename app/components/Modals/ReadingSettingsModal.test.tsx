@@ -1,13 +1,13 @@
-import {
-  vi,
-  beforeAll,
-  beforeEach,
-  describe as baseDescribe,
-  expect,
-  test as baseTest,
-} from "vitest"
 import { fireEvent, render } from "@testing-library/react"
 import type { ReactNode } from "react"
+import {
+  describe as baseDescribe,
+  test as baseTest,
+  beforeAll,
+  beforeEach,
+  expect,
+  vi,
+} from "vitest"
 import { localizeTestRegistrar } from "../../../test/test-name-i18n"
 
 const describe = localizeTestRegistrar(baseDescribe)

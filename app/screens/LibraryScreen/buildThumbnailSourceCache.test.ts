@@ -1,9 +1,9 @@
-import { vi, describe as baseDescribe, test as baseTest, expect } from "vitest"
 import type { Book } from "@/models/calibre"
+import { describe as baseDescribe, test as baseTest, expect, vi } from "vitest"
 import { localizeTestRegistrar } from "../../../test/test-name-i18n"
 import {
-  buildThumbnailSourceCache,
   type ThumbnailSourceCacheEntry,
+  buildThumbnailSourceCache,
 } from "./buildThumbnailSourceCache"
 
 const describe = localizeTestRegistrar(baseDescribe)

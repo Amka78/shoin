@@ -1,12 +1,12 @@
+import { act, renderHook } from "@testing-library/react"
 import {
-  vi,
+  describe as baseDescribe,
+  test as baseTest,
   beforeAll,
   beforeEach,
-  describe as baseDescribe,
   expect,
-  test as baseTest,
+  vi,
 } from "vitest"
-import { act, renderHook } from "@testing-library/react"
 import { localizeTestRegistrar } from "../../../test/test-name-i18n"
 
 const describe = localizeTestRegistrar(baseDescribe)

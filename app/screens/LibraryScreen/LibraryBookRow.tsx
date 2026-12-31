@@ -8,9 +8,9 @@ import { observer } from "mobx-react-lite"
 import { memo, useCallback, useMemo } from "react"
 import {
   type CustomColumn,
-  LibraryTableItem,
   type LibraryTableColumnVisibility,
   type LibraryTableColumnWidths,
+  LibraryTableItem,
 } from "./LibraryTableItem"
 import type { ThumbnailImageSource } from "./buildThumbnailSourceCache"
 
