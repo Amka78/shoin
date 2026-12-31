@@ -542,6 +542,103 @@ describe("Api auth challenge handling", () => {
     ).toContain('nonce="fresh-nonce"')
   })
 
+  test("renegotiateDigestAuth coalesces concurrent retries into a single negotiation", async () => {
+    const api = new Api({ timeout: 1000, url: "http://calibrelocal" })
+    api.setCredentials("reader", "secret", "cmVhZGVyOnNlY3JldA==")
+
+    const internalApi = api as Api & {
+      authMethod: "digest" | "basic" | null
+      digestChallenge: { realm: string; nonce: string; qop?: string; algorithm?: string } | null
+    }
+    internalApi.authMethod = "digest"
+    internalApi.digestChallenge = {
+      realm: "calibre",
+      nonce: "stale-nonce",
+      qop: "auth",
+      algorithm: "MD5",
+    }
+
+    let headCalls = 0
+    const adapter = async (config: unknown) => {
+      headCalls += 1
+      if (headCalls === 1) {
+        return Promise.reject({
+          isAxiosError: true,
+          config,
+          response: {
+            status: 401,
+            statusText: "Unauthorized",
+            headers: {
+              "x-calibre-www-authenticate":
+                'Digest realm="calibre", nonce="fresh-nonce", qop="auth", algorithm=MD5',
+            },
+            data: "Unauthorized",
+          },
+        })
+      }
+
+      return {
+        data: {},
+        status: 200,
+        statusText: "OK",
+        headers: {},
+        config,
+      }
+    }
+    api.apisauce.axiosInstance.defaults.adapter = adapter as never
+
+    const url = "http://calibrelocal/get/thumb/1/lib?sz=300x400"
+    await Promise.all([
+      api.renegotiateDigestAuth(url),
+      api.renegotiateDigestAuth(url),
+      api.renegotiateDigestAuth(url),
+    ])
+
+    // 初回の 401 と再送の 2 回だけ（同時呼び出し分の HEAD が増えない）
+    expect(headCalls).toBe(2)
+    expect(api.getAuthHeaders(url)?.Authorization).toContain('nonce="fresh-nonce"')
+  })
+
+  test("renegotiateDigestAuth negotiates even when the auth method is not yet known", async () => {
+    const api = new Api({ timeout: 1000, url: "http://calibrelocal" })
+    api.setCredentials("reader", "secret", "cmVhZGVyOnNlY3JldA==")
+
+    let headCalls = 0
+    const adapter = async (config: unknown) => {
+      headCalls += 1
+      if (headCalls === 1) {
+        return Promise.reject({
+          isAxiosError: true,
+          config,
+          response: {
+            status: 401,
+            statusText: "Unauthorized",
+            headers: {
+              "x-calibre-www-authenticate":
+                'Digest realm="calibre", nonce="fresh-nonce", qop="auth", algorithm=MD5',
+            },
+            data: "Unauthorized",
+          },
+        })
+      }
+
+      return {
+        data: {},
+        status: 200,
+        statusText: "OK",
+        headers: {},
+        config,
+      }
+    }
+    api.apisauce.axiosInstance.defaults.adapter = adapter as never
+
+    const url = "http://calibrelocal/get/thumb/1/lib?sz=300x400"
+    await api.renegotiateDigestAuth(url)
+
+    expect(headCalls).toBe(2)
+    expect(api.getAuthHeaders(url)?.Authorization).toContain('nonce="fresh-nonce"')
+  })
+
   test("renegotiateDigestAuth no-ops for Basic auth", async () => {
     const api = new Api({ timeout: 1000, url: "http://calibrelocal" })
     api.setCredentials("reader", "secret", "cmVhZGVyOnNlY3JldA==")

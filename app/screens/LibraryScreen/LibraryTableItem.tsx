@@ -3,10 +3,10 @@ import {
   type BookDetailMenuProps,
   Box,
   Checkbox,
+  CoverImage,
   DateTimePicker,
   HStack,
   IconButton,
-  Image,
   type ImageProps,
   Input,
   InputField,
@@ -575,7 +575,7 @@ export const LibraryTableItem = observer(function LibraryTableItem({
           testID={`library-table-select-${book.id}`}
         >
           {source ? (
-            <Image source={source} style={styles.cover} contentFit="fill" />
+            <CoverImage source={source} style={styles.cover} contentFit="fill" />
           ) : (
             <Box style={styles.coverPlaceholder} />
           )}

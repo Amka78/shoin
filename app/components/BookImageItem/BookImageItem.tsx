@@ -5,15 +5,15 @@ import {
   BookDetailMenu,
   type BookDetailMenuProps,
   Box,
-  buildTagQuery,
+  CoverImage,
   HStack,
-  Image,
   type ImageProps,
   LabeledSpinner,
   MaterialCommunityIcon,
   type MaterialCommunityIconProps,
   Text,
   VStack,
+  buildTagQuery,
 } from "@/components"
 import type { MessageKey } from "@/i18n"
 import { usePalette } from "@/theme"
@@ -145,7 +145,14 @@ export const BookImageItem = memo(function BookImageItem({
 
   const statusIconConfig = props.readStatus ? STATUS_ICON[props.readStatus] : null
 
-  const image = <Image source={props.source} style={[styles.imageSize, coverSizeStyle]} contentFit={"fill"} />
+  const image = (
+    <CoverImage
+      source={props.source}
+      style={[styles.imageSize, coverSizeStyle]}
+      contentFit={"fill"}
+    />
+  )
+
   const shouldUsePressable = Boolean(props.onPress || props.onLongPress || props.detailMenuProps)
   const contentWithMenu = (
     <Box testID="book-image-selection-surface" style={[styles.imageContainer, coverSizeStyle]}>

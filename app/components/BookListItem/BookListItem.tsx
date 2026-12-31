@@ -3,8 +3,8 @@ import {
   type BookDetailMenuProps,
   Box,
   Button,
+  CoverImage,
   HStack,
-  Image,
   type ImageProps,
   MaterialCommunityIcon,
   type MaterialCommunityIconProps,
@@ -95,7 +95,7 @@ const BookListItemBase = observer(function BookListItem({
           {/* Cover image */}
           <Box style={styles.coverContainer}>
             {source ? (
-              <Image source={source} style={styles.cover} contentFit="fill" />
+              <CoverImage source={source} style={styles.cover} contentFit="fill" />
             ) : (
               <Box style={[styles.cover, { backgroundColor: palette.surfaceMuted }]} />
             )}

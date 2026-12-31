@@ -143,6 +143,7 @@ const componentsMock = {
   ),
   Text: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   Image: () => <img alt="cover" />,
+  CoverImage: () => <img alt="cover" />,
   MaterialCommunityIcon: () => <span data-testid="mock-icon" />,
   LabeledSpinner: () => <div data-testid="labeled-spinner" />,
   Button: ({ children, onPress }: { children?: ReactNode; onPress?: () => void }) => (

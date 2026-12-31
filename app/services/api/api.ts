@@ -64,6 +64,8 @@ export class Api {
   private authMethod: "basic" | "digest" | null = null
   private digestChallenge: DigestChallenge | null = null
   private digestNc = 0
+  /** 進行中の Digest 再交渉。同時リトライで HEAD を多重実行しないための共有 Promise。 */
+  private digestRenegotiation: Promise<void> | null = null
   private authStateVersion = 0
   // Electrobun でローカルプロキシを使うとき、上流の URL とプロキシのベースを
   // 分けて保持する。Digest の uri は上流のパスで計算する必要がある。
@@ -537,16 +539,35 @@ export class Api {
    * Digest の nonce が期限切れ（画像 fetch の 401 連発）した後に challenge を取り直す。
    * axios 経由のリクエストは 401 インターセプタが自動で再交渉するが、
    * expo-image 等の画像 fetch は 401 を再交渉せず stale な nonce を使い続けるため、
-   * ビューアの BookPage リトライから明示的に呼ぶ。Basic は有効期限が無いため対象外。
+   * ビューアの BookPage や一覧の表紙リトライから明示的に呼ぶ。Basic は有効期限が無いため対象外。
+   * 未交渉（authMethod が null）からも呼べるようにし、再交渉失敗やアプリ再読み込みで
+   * 状態がリセットされた後の表紙リトライでも challenge を取り直せるようにする。
+   *
+   * 複数の表紙が同時に失敗しても HEAD は 1 回にまとめる。また、交渉中に
+   * notifyAuthStateChanged を呼ぶと、まだ Digest チャレンジが無い状態で
+   * 一覧のソースが再構築され、全表紙が Basic（またはヘッダー無し）で
+   * 再フェッチして 401 を連鎖させるため、通知はチャレンジ取得を担う
+   * インターセプタに任せる。
    */
   async renegotiateDigestAuth(url: string): Promise<void> {
-    if (!this.credentials || this.authMethod !== "digest") return
+    if (!this.credentials) return
+    if (this.digestRenegotiation) return this.digestRenegotiation
+    if (this.authMethod === "basic") return
+
     const requestUrl = this.toRequestUrl(url)
     this.digestChallenge = null
     this.authMethod = null
     this.digestNc = 0
-    this.notifyAuthStateChanged()
-    await this.ensureAuthNegotiated(requestUrl)
+
+    const renegotiation = this.ensureAuthNegotiated(requestUrl)
+    this.digestRenegotiation = renegotiation
+    const clear = () => {
+      if (this.digestRenegotiation === renegotiation) {
+        this.digestRenegotiation = null
+      }
+    }
+    void renegotiation.then(clear, clear)
+    return renegotiation
   }
 
   /**
