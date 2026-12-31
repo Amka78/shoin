@@ -102,7 +102,6 @@ export const BookDetailModalContent = observer(function BookDetailModalContent(
           onDownloadBook: actions.onDownloadBook,
           onConvertBook: actions.onConvertBook,
           onEditBook: actions.onEditBook,
-          onRunCoverOcr: actions.onRunCoverOcr,
           onDeleteBook: actions.onDeleteBook,
           onEditWithMihiraki: actions.canEditWithMihiraki ? actions.onEditWithMihiraki : undefined,
         },
@@ -172,7 +171,6 @@ export function BookDetailModalTemplate(props: BookDetailModalTemplateProps) {
               onDownloadBook={props.modal.params!.onDownloadBook!}
               onConvertBook={props.modal.params!.onConvertBook!}
               onEditBook={props.modal.params!.onEditBook!}
-              onRunCoverOcr={props.modal.params!.onRunCoverOcr!}
               onDeleteBook={props.modal.params!.onDeleteBook!}
               onEditWithMihiraki={props.modal.params!.onEditWithMihiraki}
             />

@@ -14,7 +14,7 @@ It talks to a Calibre content server (REST/OPDS) — it does not bundle Calibre 
 - **Reader** — paginated text viewer for EPUB/AZW3 (horizontal and vertical writing, configurable page direction), PDF viewer, and image-based books such as CBZ
 - **Annotations** — highlights and notes for formats that support them
 - **Reading history** — reading status and last-read position per book
-- **Calibre jobs** — book conversion and OCR (text recognition) review
+- **Calibre jobs** — book conversion and job progress
 - **Multi-language UI** — English, Japanese, Korean, and Arabic
 - **OTA updates** — JavaScript and asset updates via EAS Update, without rebuilding the app
 
@@ -45,7 +45,7 @@ shoin
 │   ├── library/        # Reader and pagination logic
 │   ├── models/         # MobX State Tree stores
 │   ├── navigators/     # Navigation setup
-│   ├── screens/        # Connect, Library, Detail, Edit, Viewer, Convert, OCR, ...
+│   ├── screens/        # Connect, Library, Detail, Edit, Viewer, Convert, ...
 │   ├── services/       # Calibre API client, storage, logging
 │   ├── theme/          # Colors, spacing, typography
 │   ├── type/           # Shared TypeScript types

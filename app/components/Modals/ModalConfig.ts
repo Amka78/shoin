@@ -4,7 +4,6 @@ import { AnnotationModal } from "./AnnotationModal"
 import { BookConvertModal } from "./BookConvertModal"
 import { BookDetailModal } from "./BookDetailModal"
 import { BookEditModal } from "./BookEditModal"
-import { BookOcrReviewModal } from "./BookOcrReviewModal"
 import { BulkEditModal } from "./BulkEditModal"
 import { CalibreRootModal } from "./CalibreRootModal"
 import { ColumnVisibilityModal } from "./ColumnVisibilityModal"
@@ -30,7 +29,6 @@ export const modalConfig: ModalStackConfig = {
   BookConvertModal,
   BookDetailModal,
   BookEditModal,
-  BookOcrReviewModal,
   BulkEditModal,
   CalibreRootModal,
   ColumnVisibilityModal,

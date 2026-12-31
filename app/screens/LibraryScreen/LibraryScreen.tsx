@@ -597,16 +597,6 @@ export const LibraryScreen: FC = observer(() => {
     },
   )
 
-  const runCoverOcrForRow = useLatestCallback(async (bookId: number, ocrImageUrl: string) => {
-    if (!(await selectBookForAction(bookId))) return
-    if (convergenceHook.isLarge) {
-      modal.openModal("BookOcrReviewModal", { imageUrl: ocrImageUrl })
-      return
-    }
-
-    navigation.navigate("BookOcrReview", { imageUrl: ocrImageUrl })
-  })
-
   const openBookDetailForRow = useLatestCallback(async (bookId: number, imageUrl: string) => {
     if (!(await selectBookForAction(bookId))) return
     // 詳細の表紙も一覧と同じ認証ヘッダーで取得する（Digest 環境では無いと 401 になる）
@@ -653,18 +643,6 @@ export const LibraryScreen: FC = observer(() => {
         imageUrl,
         onLinkPress: (query) => {
           libraryHook.onSearch(query)
-        },
-        onNavigateToBookOcr: ({ imageUrl: nextImageUrl }) => {
-          if (convergenceHook.isLarge) {
-            modal.openModal("BookOcrReviewModal", {
-              imageUrl: nextImageUrl,
-            })
-            return
-          }
-
-          navigation.navigate("BookOcrReview", {
-            imageUrl: nextImageUrl,
-          })
         },
       })
     }
@@ -726,7 +704,6 @@ export const LibraryScreen: FC = observer(() => {
       downloadBook: downloadBookForRow,
       convertBook: convertBookForRow,
       editBook: editBookForRow,
-      runCoverOcr: runCoverOcrForRow,
       openBookDetail: openBookDetailForRow,
       deleteBook: deleteBookForRow,
       clearBookCache: clearBookCacheForRow,
@@ -741,7 +718,6 @@ export const LibraryScreen: FC = observer(() => {
       openBookDetailForRow,
       openBookForRow,
       openInNewWindowForRow,
-      runCoverOcrForRow,
     ],
   )
 

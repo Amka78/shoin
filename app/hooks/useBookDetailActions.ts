@@ -1,6 +1,5 @@
 import type { ModalStackParams } from "@/components/Modals/Types"
 import { useStores } from "@/models"
-import { api } from "@/services/api"
 import {
   canEditWithMihiraki as canEditWithMihirakiFormats,
   openMihirakiEdit,
@@ -60,13 +59,6 @@ export function useBookDetailActions(options: UseBookDetailActionsOptions) {
     })
   }
 
-  const onRunCoverOcr = () => {
-    if (!selectedLibrary || !selectedBook) return
-    options.modal.openModal("BookOcrReviewModal", {
-      imageUrl: api.getBookThumbnailUrl(selectedBook.id, selectedLibrary.id, "1200x1600"),
-    })
-  }
-
   const onDeleteBook = async () => {
     await deleteBookHook.execute(options.modal)
   }
@@ -90,7 +82,6 @@ export function useBookDetailActions(options: UseBookDetailActionsOptions) {
     onDownloadBook,
     onConvertBook,
     onEditBook,
-    onRunCoverOcr,
     onDeleteBook,
     onEditWithMihiraki,
   }

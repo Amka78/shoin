@@ -51,7 +51,6 @@ export type ModalStackParams = {
     onDownloadBook?: () => Promise<void>
     onConvertBook?: () => void
     onEditBook?: () => void
-    onRunCoverOcr?: () => void
     onDeleteBook?: () => void
     /** デスクトップ版のみ: 外部のスキャン編集アプリ（Mihiraki）で編集 */
     onEditWithMihiraki?: () => void
@@ -64,9 +63,6 @@ export type ModalStackParams = {
     fieldMetadataList?: FieldMetadataMap
     tagBrowser?: Category[]
     onOKPress?: (value: MetadataSnapshotIn, editFields: string[]) => unknown
-  }
-  BookOcrReviewModal: {
-    imageUrl: string
   }
   ViewerAutoPageTurnSettingModal: {
     intervalMs: number

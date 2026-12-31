@@ -257,7 +257,6 @@ const ar: Translations = {
     bookDetailTooltip: "عرض التفاصيل",
     convertTooltip: "تحويل الكتاب",
     editTooltip: "تعديل الكتاب",
-    ocrTooltip: "تشغيل OCR للغلاف",
     deleteTooltip: "حذف الكتاب",
     shareLinkTooltip: "مشاركة الرابط",
     setStatusTooltip: "تعيين حالة القراءة",
@@ -282,18 +281,6 @@ const ar: Translations = {
     errorDetail: "تفاصيل الخطأ:",
     successTitle: "اكتمل التحرير",
     successMessage: "تمت إعادة كتابة الملف المعدل إلى Calibre.",
-  },
-  bookOcrReviewScreen: {
-    title: "OCR الغلاف",
-    processing: "جارٍ قراءة نص الغلاف...",
-    detectedFields: "البيانات المكتشفة",
-    noDetectedFields: "لم يتم اكتشاف بيانات وصفية من الغلاف.",
-    recognizedText: "النص المعترف به",
-    reviewAndEdit: "راجع البيانات وعدّلها",
-    applyDetectedValue: "تطبيق القيمة المكتشفة",
-    ocrFailed: "تعذر قراءة النص من صورة الغلاف.",
-    ocrUnavailableInExpoGo:
-      "ميزة OCR للغلاف غير متاحة في Expo Go. استخدم development build إذا كنت بحاجة إلى OCR.",
   },
   userPreferences: {
     title: "تفضيلات المستخدم",

@@ -228,7 +228,6 @@ export const BookImageItem = memo(function BookImageItem({
             onDownloadBook={props.detailMenuProps!.onDownloadBook!}
             onConvertBook={props.detailMenuProps!.onConvertBook!}
             onEditBook={props.detailMenuProps!.onEditBook!}
-            onRunCoverOcr={props.detailMenuProps!.onRunCoverOcr!}
             onDeleteBook={props.detailMenuProps!.onDeleteBook!}
             onOpenBookDetail={props.onOpenBookDetail ?? props.detailMenuProps?.onOpenBookDetail}
             wrap

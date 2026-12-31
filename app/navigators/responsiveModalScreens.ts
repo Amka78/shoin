@@ -9,7 +9,6 @@ export type ModalScreenTarget =
   | { name: "BookDetail"; params: AppStackParamList["BookDetail"] }
   | { name: "BookEdit"; params: AppStackParamList["BookEdit"] }
   | { name: "BookConvert"; params: AppStackParamList["BookConvert"] }
-  | { name: "BookOcrReview"; params: AppStackParamList["BookOcrReview"] }
 
 type ModalScreenMapping = (params: unknown) => ModalScreenTarget
 
@@ -49,10 +48,6 @@ export const RESPONSIVE_MODAL_SCREENS: Partial<Record<keyof ModalStackParams, Mo
     BookConvertModal: (params) => {
       const p = params as ModalStackParams["BookConvertModal"]
       return { name: "BookConvert", params: { imageUrl: p.imageUrl } }
-    },
-    BookOcrReviewModal: (params) => {
-      const p = params as ModalStackParams["BookOcrReviewModal"]
-      return { name: "BookOcrReview", params: { imageUrl: p.imageUrl } }
     },
   }
 

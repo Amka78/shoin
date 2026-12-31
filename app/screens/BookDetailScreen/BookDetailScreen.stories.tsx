@@ -56,14 +56,6 @@ async function playBookDetailEditNavigation({
   await clickByTestId(canvasElement, "book-detail-edit-button")
 }
 
-async function playBookDetailOcrNavigation({
-  canvasElement,
-}: {
-  canvasElement: HTMLElement
-}) {
-  await clickByTestId(canvasElement, "book-detail-ocr-button")
-}
-
 async function playBookDetailDeleteAction({
   canvasElement,
 }: {
@@ -173,7 +165,6 @@ export default {
     onDownloadBookAction: action("action:bookDetail.download"),
     onNavigateToBookConvert: action("navigate:BookConvert"),
     onNavigateToBookEdit: action("navigate:BookEdit"),
-    onNavigateToBookOcr: action("navigate:BookOcrReview"),
     onDeleteBookAction: action("action:bookDetail.delete"),
   },
   argTypes: {
@@ -181,7 +172,6 @@ export default {
     onDownloadBookAction: { action: "action:bookDetail.download" },
     onNavigateToBookConvert: { action: "navigate:BookConvert" },
     onNavigateToBookEdit: { action: "navigate:BookEdit" },
-    onNavigateToBookOcr: { action: "navigate:BookOcrReview" },
     onDeleteBookAction: { action: "action:bookDetail.delete" },
   },
   decorators: [
@@ -194,7 +184,6 @@ export default {
         onDownloadBookAction?: () => void | Promise<void>
         onNavigateToBookConvert?: (params: { imageUrl: string }) => void
         onNavigateToBookEdit?: (params: { imageUrl: string }) => void
-        onNavigateToBookOcr?: (params: { imageUrl: string }) => void
         onDeleteBookAction?: () => void | Promise<void>
       }
       const imageUrl = args.imageUrl ?? defaultImageUrl
@@ -202,7 +191,6 @@ export default {
       const onDownloadBookAction = args.onDownloadBookAction ?? action("action:bookDetail.download")
       const onNavigateToBookConvert = args.onNavigateToBookConvert ?? action("navigate:BookConvert")
       const onNavigateToBookEdit = args.onNavigateToBookEdit ?? action("navigate:BookEdit")
-      const onNavigateToBookOcr = args.onNavigateToBookOcr ?? action("navigate:BookOcrReview")
       const onDeleteBookAction = args.onDeleteBookAction ?? action("action:bookDetail.delete")
 
       return (
@@ -217,7 +205,6 @@ export default {
               onDownloadBookAction,
               onNavigateToBookConvert,
               onNavigateToBookEdit,
-              onNavigateToBookOcr,
               onDeleteBookAction,
             },
             options: {
@@ -290,15 +277,6 @@ export const DeleteRunsActionOnSmallScreen: Story = {
     },
   },
   play: playBookDetailDeleteAction,
-}
-
-export const OcrRunsActionOnSmallScreen: Story = {
-  parameters: {
-    viewport: {
-      defaultViewport: "mobile1",
-    },
-  },
-  play: playBookDetailOcrNavigation,
 }
 
 export const LargeMobile: Story = {

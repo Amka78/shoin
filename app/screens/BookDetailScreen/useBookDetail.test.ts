@@ -24,7 +24,6 @@ const mockUseElectrobunModal = vi.fn()
 const mockShareShare = vi.fn()
 const mockEditBook = vi.fn()
 const mockGetBookDownloadUrl = vi.fn()
-const mockGetBookThumbnailUrl = vi.fn()
 const mockSendBookByEmail = vi.fn()
 const reactNativeMockFactory = () => ({
   ...((global as { __reactNativeMock?: Record<string, unknown> }).__reactNativeMock ?? {}),
@@ -40,7 +39,6 @@ vi.doMock(
 vi.doMock("@/services/api", () => ({
   api: {
     getBookDownloadUrl: mockGetBookDownloadUrl,
-    getBookThumbnailUrl: mockGetBookThumbnailUrl,
     editBook: mockEditBook,
     sendBookByEmail: mockSendBookByEmail,
   },
@@ -152,7 +150,6 @@ describe("useBookDetail", () => {
       execute: mockDownloadBookExecute,
     })
     mockGetBookDownloadUrl.mockReturnValue("https://example.com/download/EPUB/1")
-    mockGetBookThumbnailUrl.mockReturnValue("https://example.com/ocr-image.jpg")
     mockEditBook.mockResolvedValue({ kind: "ok", data: {} })
     mockSendBookByEmail.mockResolvedValue({ kind: "ok" })
     mockShareShare.mockResolvedValue(undefined)
@@ -171,7 +168,6 @@ describe("useBookDetail", () => {
     expect(result.current.handleDownloadBook).toBeDefined()
     expect(result.current.handleDeleteBook).toBeDefined()
     expect(result.current.handleEditBook).toBeDefined()
-    expect(result.current.handleRunCoverOcr).toBeDefined()
     expect(result.current.handleConvertBook).toBeDefined()
     expect(result.current.handleShareLink).toBeDefined()
   })
@@ -294,49 +290,6 @@ describe("useBookDetail", () => {
 
     expect(customEditNavigation).toHaveBeenCalledWith({
       imageUrl: "https://example.com/image.jpg",
-    })
-    expect(mockNavigate).not.toHaveBeenCalled()
-  })
-
-  test("navigates to the OCR review screen when no custom OCR action is provided", () => {
-    const { result } = renderHook(() => useBookDetail())
-
-    result.current.handleRunCoverOcr()
-
-    expect(mockGetBookThumbnailUrl).toHaveBeenCalledWith(1, "lib1", "1200x1600")
-    expect(mockNavigate).toHaveBeenCalledWith("BookOcrReview", {
-      imageUrl: "https://example.com/ocr-image.jpg",
-    })
-  })
-
-  test("opens the OCR review modal on large screens", () => {
-    mockUseConvergence.mockReturnValue({ isLarge: true })
-
-    const { result } = renderHook(() => useBookDetail())
-
-    result.current.handleRunCoverOcr()
-
-    expect(mockOpenModal).toHaveBeenCalledWith("BookOcrReviewModal", {
-      imageUrl: "https://example.com/ocr-image.jpg",
-    })
-    expect(mockNavigate).not.toHaveBeenCalled()
-  })
-
-  test("uses the custom OCR navigation callback when provided", () => {
-    const customOcrNavigation = vi.fn()
-    ;(useRoute as vi.Mock).mockReturnValue({
-      params: {
-        ...mockRoute.params,
-        onNavigateToBookOcr: customOcrNavigation,
-      },
-    })
-
-    const { result } = renderHook(() => useBookDetail())
-
-    result.current.handleRunCoverOcr()
-
-    expect(customOcrNavigation).toHaveBeenCalledWith({
-      imageUrl: "https://example.com/ocr-image.jpg",
     })
     expect(mockNavigate).not.toHaveBeenCalled()
   })

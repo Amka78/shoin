@@ -2,7 +2,6 @@ import { BookImageItem, BookListItem } from "@/components"
 import type { BookDetailMenuProps } from "@/components"
 import { buildTagQuery } from "@/components/LeftSideMenu/leftSideMenuQuery"
 import type { Book, FieldMetadataMap } from "@/models/calibre"
-import { api } from "@/services/api"
 import { canOpenViewerInNewWindow } from "@/utils/openViewerInNewWindow"
 import { observer } from "mobx-react-lite"
 import { memo, useCallback, useMemo } from "react"
@@ -29,7 +28,6 @@ export type LibraryBookRowActions = {
     imageUrl: string,
     imageHeaders: Record<string, string> | undefined,
   ) => Promise<void>
-  runCoverOcr: (bookId: number, imageUrl: string) => Promise<void>
   openBookDetail: (bookId: number, imageUrl: string) => Promise<void>
   deleteBook: (bookId: number) => Promise<void>
   clearBookCache: (bookId: number) => void
@@ -121,7 +119,6 @@ export const LibraryBookRow = memo(
       actions.clearBookCache(bookId)
     }, [actions, bookId])
 
-    const ocrImageUrl = api.getBookThumbnailUrl(bookId, libraryId, "1200x1600")
     const { uri: imageUrl, headers: imageHeaders } = source
 
     const detailMenuProps = useMemo<BookDetailMenuProps>(
@@ -136,9 +133,6 @@ export const LibraryBookRow = memo(
         onEditBook: () => {
           void actions.editBook(bookId, imageUrl, imageHeaders)
         },
-        onRunCoverOcr: () => {
-          void actions.runCoverOcr(bookId, ocrImageUrl)
-        },
         onOpenBookDetail: () => {
           void actions.openBookDetail(bookId, imageUrl)
         },
@@ -149,7 +143,7 @@ export const LibraryBookRow = memo(
           ? () => actions.openInNewWindow(bookId)
           : undefined,
       }),
-      [actions, bookId, imageHeaders, imageUrl, ocrImageUrl],
+      [actions, bookId, imageHeaders, imageUrl],
     )
 
     if (viewMode === "list") {

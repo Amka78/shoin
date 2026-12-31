@@ -6,7 +6,6 @@ export type BookDetailMenuProps = {
   onDownloadBook: () => void
   onConvertBook: () => void
   onEditBook: () => void
-  onRunCoverOcr?: () => void
   onDeleteBook: () => void
   /** デスクトップ版のみ: 外部のスキャン編集アプリ（Mihiraki）で編集する。未指定ならボタン非表示 */
   onEditWithMihiraki?: () => void
@@ -132,16 +131,6 @@ export function BookDetailMenu(props: BookDetailMenuProps) {
         testID="book-detail-edit-button"
         tooltipTx="bookDetailMenu.editTooltip"
       />
-      {props.onRunCoverOcr ? (
-        <TooltipIconButton
-          {...sharedIconButtonProps}
-          name={"text-box-search-outline"}
-          iconSize={iconSize}
-          onPress={wrapMenuAction(props.onRunCoverOcr)}
-          testID="book-detail-ocr-button"
-          tooltipTx="bookDetailMenu.ocrTooltip"
-        />
-      ) : null}
       {props.onEditWithMihiraki != null && (
         <TooltipIconButton
           {...sharedIconButtonProps}

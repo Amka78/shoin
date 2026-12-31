@@ -320,7 +320,6 @@ const ko: Translations = {
     bookDetailTooltip: "상세 정보",
     convertTooltip: "책 변환",
     editTooltip: "책 편집",
-    ocrTooltip: "표지 OCR 실행",
     deleteTooltip: "책 삭제",
     shareLinkTooltip: "링크 공유",
     setStatusTooltip: "읽기 상태 설정",
@@ -345,18 +344,6 @@ const ko: Translations = {
     errorDetail: "오류 세부 정보:",
     successTitle: "편집 완료",
     successMessage: "편집한 파일을 Calibre에 다시 기록했습니다.",
-  },
-  bookOcrReviewScreen: {
-    title: "표지 OCR",
-    processing: "표지 텍스트를 읽는 중...",
-    detectedFields: "감지된 메타데이터",
-    noDetectedFields: "표지에서 감지된 메타데이터 후보가 없습니다.",
-    recognizedText: "인식된 텍스트",
-    reviewAndEdit: "검토 후 편집",
-    applyDetectedValue: "감지된 값 적용",
-    ocrFailed: "표지 이미지에서 텍스트를 읽지 못했습니다.",
-    ocrUnavailableInExpoGo:
-      "표지 OCR은 Expo Go에서 사용할 수 없습니다. OCR이 필요하면 development build를 사용하세요.",
   },
   userPreferences: {
     title: "사용자 환경설정",

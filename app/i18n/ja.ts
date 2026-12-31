@@ -33,18 +33,6 @@ const ja: Translations = {
     noCustomFields: "このライブラリにはカスタムフィールドが定義されていません。",
     seriesIndex: "シリーズ番号",
   },
-  bookOcrReviewScreen: {
-    title: "表紙OCR",
-    processing: "表紙テキストを読み取り中...",
-    detectedFields: "検出されたメタデータ",
-    noDetectedFields: "表紙から候補となるメタデータを検出できませんでした。",
-    recognizedText: "認識テキスト",
-    reviewAndEdit: "内容を確認して編集",
-    applyDetectedValue: "この値を適用",
-    ocrFailed: "表紙画像からテキストを読み取れませんでした。",
-    ocrUnavailableInExpoGo:
-      "表紙OCRは Expo Go では利用できません。OCR を使う場合は development build を使用してください。",
-  },
   identifierField: {
     typeLabel: "種別",
     valueLabel: "値",
@@ -270,7 +258,6 @@ const ja: Translations = {
     bookDetailTooltip: "詳細を表示",
     convertTooltip: "書籍を変換",
     editTooltip: "書籍を編集",
-    ocrTooltip: "表紙OCRを実行",
     deleteTooltip: "書籍を削除",
     shareLinkTooltip: "リンクを共有",
     setStatusTooltip: "読書ステータスを設定",

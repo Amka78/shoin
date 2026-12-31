@@ -14,17 +14,10 @@ const describe = localizeTestRegistrar(baseDescribe)
 const test = localizeTestRegistrar(baseTest)
 
 const useStoresMock = vi.fn()
-const mockGetBookThumbnailUrl = vi.fn()
 const openViewerExecuteMock = vi.fn()
 
 vi.doMock("@/models", () => ({
   useStores: useStoresMock,
-}))
-
-vi.doMock("@/services/api", () => ({
-  api: {
-    getBookThumbnailUrl: mockGetBookThumbnailUrl,
-  },
 }))
 
 vi.doMock("@/hooks/useOpenViewer", () => ({
@@ -48,12 +41,10 @@ vi.doMock("@/components", () => ({
     onOpenBook,
     onConvertBook,
     onEditBook,
-    onRunCoverOcr,
   }: {
     onOpenBook?: () => void
     onConvertBook?: () => void
     onEditBook?: () => void
-    onRunCoverOcr?: () => void
   }) => (
     <div>
       <button data-testid="book-detail-open" type="button" onClick={onOpenBook}>
@@ -64,9 +55,6 @@ vi.doMock("@/components", () => ({
       </button>
       <button data-testid="book-detail-edit" type="button" onClick={onEditBook}>
         EDIT
-      </button>
-      <button data-testid="book-detail-run-cover-ocr" type="button" onClick={onRunCoverOcr}>
-        OCR
       </button>
     </div>
   ),
@@ -146,7 +134,6 @@ beforeAll(async () => {
 describe("BookDetailModal", () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mockGetBookThumbnailUrl.mockReturnValue("https://example.com/ocr-image.jpg")
     useStoresMock.mockReturnValue({
       calibreRootStore: {
         selectedLibrary: {
@@ -161,31 +148,6 @@ describe("BookDetailModal", () => {
           },
         },
       },
-    })
-  })
-
-  test("opens the OCR review modal when OCR is requested from the detail modal", () => {
-    const openModal = vi.fn()
-
-    const { getByTestId } = render(
-      <BookDetailModal
-        modal={
-          {
-            openModal,
-            closeModal: vi.fn(),
-            params: {
-              imageUrl: "https://example.com/cover.jpg",
-            },
-          } as never
-        }
-      />,
-    )
-
-    fireEvent.click(getByTestId("book-detail-run-cover-ocr"))
-
-    expect(mockGetBookThumbnailUrl).toHaveBeenCalledWith(1, "lib1", "1200x1600")
-    expect(openModal).toHaveBeenCalledWith("BookOcrReviewModal", {
-      imageUrl: "https://example.com/ocr-image.jpg",
     })
   })
 

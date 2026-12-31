@@ -31,18 +31,6 @@ const en = {
     noCustomFields: "No custom fields defined in this library.",
     seriesIndex: "Series Number",
   },
-  bookOcrReviewScreen: {
-    title: "Cover OCR",
-    processing: "Reading cover text...",
-    detectedFields: "Detected metadata",
-    noDetectedFields: "No metadata candidates were detected from the cover.",
-    recognizedText: "Recognized text",
-    reviewAndEdit: "Review and edit metadata",
-    applyDetectedValue: "Apply detected value",
-    ocrFailed: "Failed to read text from the cover image.",
-    ocrUnavailableInExpoGo:
-      "Cover OCR is not available in Expo Go. Use a development build to run OCR.",
-  },
   identifierField: {
     typeLabel: "Type",
     valueLabel: "Value",
@@ -268,7 +256,6 @@ const en = {
     bookDetailTooltip: "View details",
     convertTooltip: "Convert book",
     editTooltip: "Edit book",
-    ocrTooltip: "Run cover OCR",
     deleteTooltip: "Delete book",
     shareLinkTooltip: "Share Link",
     setStatusTooltip: "Set reading status",

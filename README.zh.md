@@ -14,7 +14,7 @@ Shoin 是一个面向 [Calibre](https://calibre-ebook.com/) 书库的跨平台�
 - **阅读器** — EPUB/AZW3 的分页阅读（横排与竖排，可设置翻页方向）、PDF 阅读器，以及 CBZ 等图片型书籍
 - **批注** — 在支持的格式上添加高亮和笔记
 - **阅读历史** — 每本书的阅读状态和上次阅读位置
-- **Calibre 任务** — 书籍转换与 OCR（文字识别）结果确认
+- **Calibre 任务** — 书籍转换与任务进度确认
 - **多语言界面** — 英语、日语、韩语和阿拉伯语
 - **OTA 更新** — 通过 EAS Update 更新 JS 和资源，无需重新构建应用
 
@@ -45,7 +45,7 @@ shoin
 │   ├── library/        # 阅读器与分页逻辑
 │   ├── models/         # MobX State Tree store
 │   ├── navigators/     # 导航配置
-│   ├── screens/        # 连接、书库、详情、编辑、阅读器、转换、OCR 等
+│   ├── screens/        # 连接、书库、详情、编辑、阅读器、转换 等
 │   ├── services/       # Calibre API 客户端、存储、日志
 │   ├── theme/          # 颜色、间距、字体
 │   ├── type/           # 共享 TypeScript 类型

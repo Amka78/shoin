@@ -49,7 +49,6 @@ export type AppStackParamList = {
     onDeleteBookAction?: () => void | Promise<void>
     onNavigateToBookConvert?: (params: { imageUrl: string }) => void
     onNavigateToBookEdit?: (params: { imageUrl: string }) => void
-    onNavigateToBookOcr?: (params: { imageUrl: string }) => void
   }
   BookEdit: {
     imageUrl: string
@@ -70,9 +69,6 @@ export type AppStackParamList = {
     textToValue?: string
     valueToText?: string
     onSave: (value: unknown) => void
-  }
-  BookOcrReview: {
-    imageUrl: string
   }
   BookConvert: {
     imageUrl: string

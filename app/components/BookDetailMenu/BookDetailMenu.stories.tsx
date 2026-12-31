@@ -29,16 +29,6 @@ async function playBookDetailMenuEditDoesNotBubble({
   })
 }
 
-async function playBookDetailMenuOcrDoesNotBubble({
-  canvasElement,
-}: {
-  canvasElement: HTMLElement
-}) {
-  await act(async () => {
-    fireEvent.click(findByTestId(canvasElement, "book-detail-ocr-button"))
-  })
-}
-
 // 「詳細を表示」ボタンは onOpenBookDetail を渡したときだけ描画される。
 // 必ず描画される open ボタンを起点に待つことで、メニュー未描画による空振り検証を防ぐ。
 async function playDetailInfoButtonIsHidden({ canvasElement }: { canvasElement: HTMLElement }) {
@@ -66,7 +56,6 @@ export default {
   // argTypes の action はコントロール設定にすぎず prop 値を供給しない。
   // undefined の prop を wrapMenuAction が受け取るとエラーになるため、必要な spy を渡す。
   args: {
-    onRunCoverOcr: fn(),
     onEditBook: fn(),
   },
   decorators: [
@@ -82,7 +71,6 @@ export default {
     onDownloadBook: { action: "download book." },
     onOpenBook: { action: "open book." },
     onEditBook: { action: "show eidt" },
-    onRunCoverOcr: { action: "run cover ocr" },
   },
   parameters: {
     notes: `
@@ -97,10 +85,6 @@ export const Basic: StoryProps = {}
 
 export const EditDoesNotBubble: StoryProps = {
   play: playBookDetailMenuEditDoesNotBubble,
-}
-
-export const OcrDoesNotBubble: StoryProps = {
-  play: playBookDetailMenuOcrDoesNotBubble,
 }
 
 // リスト／グリッド側：詳細画面へ遷移できるのでボタンが出る。
