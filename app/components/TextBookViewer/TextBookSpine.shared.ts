@@ -1,6 +1,6 @@
 import { useStores } from "@/models"
-import type { BookReadingStyleType } from "@/type/types"
 import { usePalette } from "@/theme"
+import type { BookReadingStyleType } from "@/type/types"
 import { useState } from "react"
 import { useColorScheme } from "react-native"
 import { usePreparedCalibreHtmlDocument } from "../BookHtmlPage/shared"
@@ -15,6 +15,8 @@ export type TextBookSpineProps = {
   pagePath: string
   headers?: Record<string, string>
   currentPage: number
+  /** このスパインの spine 配列内インデックス。ページ報告の取り違え防止に使う。 */
+  spineIndex?: number
   readingStyle: BookReadingStyleType
   pageDirection: "left" | "right"
   leadingBlankPage: boolean
@@ -23,7 +25,11 @@ export type TextBookSpineProps = {
   preferredWritingMode?: string | null
   anchor?: string | null
   annotations?: Array<{ uuid: string; highlightedText: string | null; styleWhich: string | null }>
-  onPaginationChange?: (payload: { currentPage: number; totalPages: number }) => void
+  onPaginationChange?: (payload: {
+    currentPage: number
+    totalPages: number
+    spineIndex?: number
+  }) => void
   onNavigate?: (payload: { x: number; y: number; width: number; height: number }) => void
   onLongPress?: () => void
   onTextSelect?: (text: string) => void

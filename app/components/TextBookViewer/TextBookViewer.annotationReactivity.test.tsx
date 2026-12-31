@@ -1,7 +1,7 @@
-import { vi, beforeAll, beforeEach, describe, expect, test } from "vitest"
+import { BookModel } from "@/models/calibre"
 import { act, render } from "@testing-library/react"
 import type { ReactNode } from "react"
-import { BookModel } from "@/models/calibre"
+import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest"
 
 /**
  * アノテーション保存がストアを更新したあと、UI（アノテーションパネル・スパイン）へ
@@ -42,7 +42,9 @@ vi.doMock("@/hooks/useElectrobunModal", () => ({
 
 vi.doMock("@/services/api", () => ({
   api: {
+    getAuthStateVersion: () => 0,
     saveAnnotations: mockSaveAnnotations,
+    subscribeAuthState: () => () => {},
   },
 }))
 

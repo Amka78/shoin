@@ -1,14 +1,14 @@
-import {
-  vi,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe as baseDescribe,
-  expect,
-  test as baseTest,
-} from "vitest"
 import { act, render, screen } from "@testing-library/react"
 import type { ReactNode } from "react"
+import {
+  afterEach,
+  describe as baseDescribe,
+  test as baseTest,
+  beforeAll,
+  beforeEach,
+  expect,
+  vi,
+} from "vitest"
 import { localizeTestRegistrar } from "../../../test/test-name-i18n"
 
 const describe = localizeTestRegistrar(baseDescribe)
@@ -243,11 +243,121 @@ describe("TextBookViewer", () => {
       )?.({
         currentPage: 0,
         totalPages: 16,
+        spineIndex: 2,
       })
     })
 
     expect(latestTextBookSpineProps?.pagePath).toBe("text/part0005.html")
     expect(latestTextBookSpineProps?.currentPage).toBe(1)
+  })
+
+  test("ignores a late pagination report from the previous spine", () => {
+    // book 7137（AZW3・縦書き見開き）で、part0005 へ進んだ直後に旧スパイン
+    // （part0004）のページ報告が遅れて届き、表示が part0004 の先頭（page 5）へ
+    // 戻る実機不具合の再現条件。報告元のスパインが現在と違う場合は無視する。
+    const viewerHook = () =>
+      createViewerHook({
+        selectedBook: {
+          id: 1,
+          path: ["text/chapter-1.xhtml", "text/part0004.html", "text/part0005.html"],
+          spineItemLengths: [100, 10, 1000],
+          primaryWritingMode: "vertical-rl",
+          hash: 101,
+          metaData: {
+            title: "Sample Book",
+            selectedFormat: "AZW3",
+            formatSizes: new Map([["AZW3", 100]]),
+          },
+        },
+        initialPage: 1,
+        textSpinePageCounts: [1, 1, 16],
+        readingStyle: "facingPageWithTitle",
+        pageDirection: "left",
+      }) as never
+
+    render(<TextBookViewer viewerHook={viewerHook()} />)
+    expect(latestTextBookSpineProps?.pagePath).toBe("text/part0004.html")
+
+    act(() => {
+      ;(
+        latestTextBookSpineProps?.onNavigate as
+          | ((payload: { x: number; y: number; width: number; height: number }) => void)
+          | undefined
+      )?.({ x: 10, y: 10, width: 1920, height: 528 })
+    })
+    expect(latestTextBookSpineProps?.pagePath).toBe("text/part0005.html")
+
+    act(() => {
+      ;(
+        latestTextBookSpineProps?.onPaginationChange as
+          | ((payload: {
+              currentPage: number
+              totalPages: number
+              spineIndex?: number
+            }) => void)
+          | undefined
+      )?.({
+        currentPage: 0,
+        totalPages: 1,
+        spineIndex: 1,
+      })
+    })
+
+    expect(latestTextBookSpineProps?.pagePath).toBe("text/part0005.html")
+    expect(latestTextBookSpineProps?.currentPage).toBe(1)
+  })
+
+  test("does not cross into the previous spine when the initial report of a new spine arrives first", () => {
+    // book 7137 の実機ログ: part0005 の先頭が偶数ページ（6）のとき、要求ページ 3 より先に
+    // 初期報告 currentPage=0 が届き、表示 6 → 正規化 5 が前のスパイン（part0004）を指して
+    // 巻き戻っていた。報告の変換結果が報告元スパインの外なら採用しない。
+    const viewerHook = () =>
+      createViewerHook({
+        selectedBook: {
+          id: 1,
+          path: ["text/chapter-1.xhtml", "text/part0004.html", "text/part0005.html"],
+          spineItemLengths: [100, 10, 1000],
+          primaryWritingMode: "vertical-rl",
+          hash: 101,
+          metaData: {
+            title: "Sample Book",
+            selectedFormat: "AZW3",
+            formatSizes: new Map([["AZW3", 100]]),
+          },
+        },
+        initialPage: 3,
+        textSpinePageCounts: [1, 1, 16],
+        readingStyle: "facingPageWithTitle",
+        pageDirection: "left",
+      }) as never
+
+    render(<TextBookViewer viewerHook={viewerHook()} />)
+    expect(latestTextBookSpineProps?.pagePath).toBe("text/part0005.html")
+    expect(latestTextBookSpineProps?.currentPage).toBe(1)
+
+    act(() => {
+      ;(
+        latestTextBookSpineProps?.onNavigate as
+          | ((payload: { x: number; y: number; width: number; height: number }) => void)
+          | undefined
+      )?.({ x: 10, y: 10, width: 1920, height: 528 })
+    })
+    expect(latestTextBookSpineProps?.currentPage).toBe(3)
+
+    act(() => {
+      ;(
+        latestTextBookSpineProps?.onPaginationChange as
+          | ((payload: { currentPage: number; totalPages: number; spineIndex?: number }) => void)
+          | undefined
+      )?.({
+        currentPage: 0,
+        totalPages: 16,
+        spineIndex: 2,
+      })
+    })
+
+    expect(latestTextBookSpineProps?.pagePath).toBe("text/part0005.html")
+    expect(latestTextBookSpineProps?.currentPage).toBe(3)
   })
 
   test("maps persisted text spine page counts back to the correct spine page", () => {

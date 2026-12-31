@@ -2,8 +2,13 @@ import { Text } from "@/components"
 import { logger } from "@/utils/logger"
 import { observer } from "mobx-react-lite"
 import type React from "react"
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react"
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react"
 import { ActivityIndicator, Platform, StyleSheet, View } from "react-native"
+import {
+  type TextBookSpineProps,
+  buildTextBookSpineCommandPayload,
+  useTextBookSpineDocument,
+} from "./TextBookSpine.shared"
 import {
   textBookViewerDebugMessageType,
   textBookViewerInteractionMessageType,
@@ -12,11 +17,6 @@ import {
   textBookViewerSelectionMessageType,
   textBookViewerTapAction,
 } from "./textBookHtml"
-import {
-  buildTextBookSpineCommandPayload,
-  type TextBookSpineProps,
-  useTextBookSpineDocument,
-} from "./TextBookSpine.shared"
 
 export const TextBookSpine = observer(function TextBookSpine(props: TextBookSpineProps) {
   const { documentKey, error, html, loading, viewerFontSizePt, viewerTheme } =
@@ -44,6 +44,7 @@ export const TextBookSpine = observer(function TextBookSpine(props: TextBookSpin
         props.onPaginationChange?.({
           currentPage: payload.currentPage,
           totalPages: payload.totalPages,
+          spineIndex: props.spineIndex,
         })
         return
       }

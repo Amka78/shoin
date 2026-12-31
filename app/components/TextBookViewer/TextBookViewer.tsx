@@ -2,17 +2,19 @@ import { GradientBackground, PageManager, ViewerHeader } from "@/components"
 import { AnnotationPanel } from "@/components/AnnotationPanel"
 import { useElectrobunModal } from "@/hooks/useElectrobunModal"
 import { toggleWebFullscreen, useViewerKeyboardShortcuts } from "@/hooks/useViewerKeyboardShortcuts"
-import { observer } from "mobx-react-lite"
 import { useStores } from "@/models"
 import type { Annotation } from "@/models/calibre"
 import type { ApppNavigationProp } from "@/navigators/types"
 import { useAnnotations } from "@/screens/ViewerScreen/useAnnotations"
 import type { useViewer } from "@/screens/ViewerScreen/useViewer"
+import { api } from "@/services/api"
 import { usePalette } from "@/theme"
 import type { BookReadingStyleType } from "@/type/types"
+import { logger } from "@/utils/logger"
 import { exitViewerOrGoBack } from "@/utils/viewerWindow"
 import { useNavigation } from "@react-navigation/native"
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { observer } from "mobx-react-lite"
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Platform, Share, StyleSheet, View } from "react-native"
 import { TextBookSpine } from "./TextBookSpine"
 import {
@@ -100,6 +102,25 @@ export const TextBookViewer = observer(function TextBookViewer({
   const currentSpineIndex = currentLocation.spineIndex
   const currentPageInSpine = currentLocation.pageInSpine
   const currentSpinePath = spinePaths[currentSpineIndex]
+  // Digest の Authorization は getAuthHeaders のたびに nc が進み内容が変わる。
+  // レンダーごとに getAuthHeader を呼ぶと TextBookSpine の headersKey が毎回変わり、
+  // ページ読込 effect が再実行 → iframe 再マウント → 初期ページ報告 0 → 表示ページ
+  // 巻き戻り、のループになる（実機ログで part0006 の 21 ↔ 23 を確認）。
+  // スパインごと・認証状態の更新時だけヘッダーを作り直す。
+  const [authStateVersion, setAuthStateVersion] = useState(() => api.getAuthStateVersion())
+  useEffect(() => api.subscribeAuthState(setAuthStateVersion), [])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 認証状態が変わったときだけヘッダーを作り直す（nc 更新で毎レンダー変わらないように）
+  const spineHeaders = useMemo(
+    () => getAuthHeader?.(currentSpinePath),
+    [authStateVersion, currentSpinePath, getAuthHeader],
+  )
+  // ページ報告ハンドラは postMessage のコールバックとして前レンダーの closure で
+  // 呼ばれることがある。スパイン切り替え直後の古い報告を現在位置と取り違えない
+  // よう、常に最新のスパイン番号を layout effect で同期する。
+  const currentSpineIndexRef = useRef(currentSpineIndex)
+  useLayoutEffect(() => {
+    currentSpineIndexRef.current = currentSpineIndex
+  }, [currentSpineIndex])
   const currentSpineAnnotations = annotations
     .filter((annotation) => annotation.spineIndex === currentSpineIndex)
     .map((annotation) => ({
@@ -372,16 +393,36 @@ export const TextBookViewer = observer(function TextBookViewer({
     ({
       currentPage,
       totalPages: nextSpinePageCount,
-    }: { currentPage: number; totalPages: number }) => {
+      spineIndex: reportedSpineIndex,
+    }: {
+      currentPage: number
+      totalPages: number
+      spineIndex?: number
+    }) => {
+      const currentSpineIndexAtReport = currentSpineIndexRef.current
+      if (reportedSpineIndex !== undefined && reportedSpineIndex !== currentSpineIndexAtReport) {
+        // スパイン切り替え直後は、アンマウント中の旧 iframe から遅れて届いた
+        // ページ報告（旧スパインの先頭ページ等）が混ざる。現在表示していない
+        // スパインの報告で表示ページを動かすと前の章へ戻るため無視する。
+        logger.debug("[tb-page] ignore foreign spine report", {
+          reportedSpineIndex,
+          currentSpineIndex: currentSpineIndexAtReport,
+          currentPage,
+          totalPages: nextSpinePageCount,
+        })
+        return
+      }
+
+      const spineIndex = reportedSpineIndex ?? currentSpineIndexAtReport
       const normalizedSpinePageCount = Math.max(1, Math.floor(nextSpinePageCount))
       const previousCounts = spinePageCountsRef.current
-      const previousSpinePageCount = previousCounts[currentSpineIndex]
+      const previousSpinePageCount = previousCounts[spineIndex]
       const nextCounts =
         previousSpinePageCount === normalizedSpinePageCount
           ? previousCounts
           : (() => {
               const updatedCounts = [...previousCounts]
-              updatedCounts[currentSpineIndex] = normalizedSpinePageCount
+              updatedCounts[spineIndex] = normalizedSpinePageCount
               return updatedCounts
             })()
 
@@ -395,9 +436,20 @@ export const TextBookViewer = observer(function TextBookViewer({
         nextCounts,
         spineContentLengths,
       )
-      let resolvedPageInSpine = currentPage
 
-      if (pendingResumeLocation?.spineIndex === currentSpineIndex) {
+      // 見開きでは webview は奇数ページの要求でもスプレッドの左端（例: 1 要求 → 0 報告）
+      // を返す。スパインの実測ページ数が入ると全体の推定オフセットが動くため、報告値 0 を
+      // そのまま使うと別スパイン（前の章）のページ番号になり、part0005 → part0004 のような
+      // 巻き戻りが起きる（book 7137 の実機ログ）。同じスプレッド内の報告なら、要求した
+      // ページ（現在の pageInSpine）を保持して新しいオフセットで変換する。
+      // ここはスパイン内ページ（0 始まり）なので、表示ページ用の getFacingSpreadGroup
+      // （表示 0 を特別扱い）ではなく単純な 2 ページ区切りで比較する。
+      const reportIsSameSpread =
+        isFacingReadingStyle(viewerHook.readingStyle) &&
+        Math.floor(currentPage / 2) === Math.floor(currentPageInSpine / 2)
+      let resolvedPageInSpine = reportIsSameSpread ? currentPageInSpine : currentPage
+
+      if (pendingResumeLocation?.spineIndex === spineIndex) {
         resolvedPageInSpine = Math.max(
           0,
           Math.min(
@@ -411,10 +463,43 @@ export const TextBookViewer = observer(function TextBookViewer({
       }
 
       const nextDisplayPage = mapSpineLocationToDisplayPage(
-        { spineIndex: currentSpineIndex, pageInSpine: resolvedPageInSpine },
+        { spineIndex, pageInSpine: resolvedPageInSpine },
         totalSpines,
         nextEstimatedCounts,
       )
+
+      // 見開きの正規化（facingPageWithTitle は偶数 → 1 つ前の奇数）で、スパイン先頭が
+      // 偶数ページ（例: part0005 の先頭 6）だと 1 つ前のページは前のスパイン
+      // （part0004）に属する。新スパインの初期報告（currentPage=0）はコマンド適用前の
+      // スクロール位置 0 を報告するため、そのまま変換すると前の章へ巻き戻る。
+      // 変換結果が報告元スパインの外に出る報告は採用しない。
+      const nextOffsets = buildSpinePageOffsets(totalSpines, nextEstimatedCounts)
+      const normalizedNextDisplayPage = normalizeDisplayPageForReadingStyle(
+        nextDisplayPage,
+        nextOffsets.totalPages,
+        viewerHook.readingStyle,
+      )
+      const normalizedNextLocation = mapDisplayPageToSpineLocation(
+        normalizedNextDisplayPage,
+        totalSpines,
+        nextEstimatedCounts,
+      )
+      if (normalizedNextLocation.spineIndex !== spineIndex) {
+        logger.debug("[tb-page] ignore cross-spine report", {
+          spineIndex,
+          reportedPage: currentPage,
+          currentPageInSpine,
+          anchoredPage: resolvedPageInSpine,
+          prev: normalizedDisplayPage,
+          next: nextDisplayPage,
+          normalizedNext: normalizedNextDisplayPage,
+          normalizedNextSpineIndex: normalizedNextLocation.spineIndex,
+          offsets: nextOffsets.offsets.slice(0, 8),
+          counts: nextCounts.slice(0, 8),
+        })
+        return
+      }
+
       setCurrentDisplayPage((prev) => {
         if (prev === nextDisplayPage) {
           return prev
@@ -437,13 +522,14 @@ export const TextBookViewer = observer(function TextBookViewer({
         return nextDisplayPage
       })
 
-      if (pendingAnchorSpineIndex === currentSpineIndex) {
+      if (pendingAnchorSpineIndex === spineIndex) {
         setPendingAnchor(null)
         setPendingAnchorSpineIndex(null)
       }
     },
     [
-      currentSpineIndex,
+      currentPageInSpine,
+      normalizedDisplayPage,
       pendingAnchorSpineIndex,
       pendingResumeLocation,
       spineContentLengths,
@@ -515,8 +601,9 @@ export const TextBookViewer = observer(function TextBookViewer({
               bookId={selectedBook.id}
               format={selectedBook.metaData!.selectedFormat ?? "AZW3"}
               hash={selectedBook.hash ?? 0}
-              headers={getAuthHeader?.(currentSpinePath)}
+              headers={spineHeaders}
               pagePath={currentSpinePath}
+              spineIndex={currentSpineIndex}
               size={
                 selectedBook.metaData!.formatSizes.get(
                   selectedBook.metaData!.selectedFormat ?? "",

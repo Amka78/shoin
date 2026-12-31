@@ -1,4 +1,4 @@
-import { vi, describe as baseDescribe, expect, test as baseTest } from "vitest"
+import { describe as baseDescribe, test as baseTest, expect, vi } from "vitest"
 import { localizeTestRegistrar } from "../../../test/test-name-i18n"
 import {
   buildSpinePageOffsets,
@@ -6,8 +6,8 @@ import {
   mapDisplayPageToSpineLocation,
   mapProgressFractionToDisplayPage,
   mapProgressFractionToSpineLocation,
-  mapSpineLocationToProgressFraction,
   mapSpineLocationToDisplayPage,
+  mapSpineLocationToProgressFraction,
   normalizeDisplayPageForReadingStyle,
 } from "./pagination"
 

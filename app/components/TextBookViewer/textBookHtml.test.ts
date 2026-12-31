@@ -231,8 +231,12 @@ describe("textBookHtml", () => {
     // #obs-page-wrapper is the multicol container: column-fill:auto only fragments
     // when it keeps a definite block size, so normalization must target the wrapper's
     // children (Calibre's "body > *") and never the wrapper itself.
-    expect(html).toContain("const layoutRoot = layoutRootOverride ?? getPageWrapper() ?? document.body")
-    expect(html).toContain("const { contentChildren } = getPrimaryLayoutElements(layoutRootOverride)")
+    expect(html).toContain(
+      "const layoutRoot = layoutRootOverride ?? getPageWrapper() ?? document.body",
+    )
+    expect(html).toContain(
+      "const { contentChildren } = getPrimaryLayoutElements(layoutRootOverride)",
+    )
     expect(html).not.toContain("Array.from(document.body.children)")
     expect(html).not.toContain('document.querySelectorAll("body > *")')
   })
