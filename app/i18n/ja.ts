@@ -92,6 +92,8 @@ const ja: Translations = {
     sort: "並び替え",
     asc: "昇順",
     desc: "降順",
+    ascToggle: "昇順（押すと降順）",
+    descToggle: "降順（押すと昇順）",
   },
   virtualLibrary: {
     all: "すべて",

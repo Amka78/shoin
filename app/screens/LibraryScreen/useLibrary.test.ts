@@ -1,17 +1,17 @@
+import { useStores } from "@/models"
+import { api } from "@/services/api"
+import { useNavigation } from "@react-navigation/native"
+import { act, renderHook } from "@testing-library/react"
+import { observable, runInAction } from "mobx"
 import {
-  vi,
   afterAll,
   describe as baseDescribe,
   test as baseTest,
   beforeAll,
   beforeEach,
   expect,
+  vi,
 } from "vitest"
-import { useStores } from "@/models"
-import { api } from "@/services/api"
-import { useNavigation } from "@react-navigation/native"
-import { observable, runInAction } from "mobx"
-import { act, renderHook } from "@testing-library/react"
 import { localizeTestRegistrar } from "../../../test/test-name-i18n"
 
 const describe = localizeTestRegistrar(baseDescribe)
@@ -212,7 +212,7 @@ describe("useLibrary", () => {
     expect(mockSearchLibrary).toHaveBeenCalled()
   })
 
-  test("onSort updates sort and sortOrder", async () => {
+  test("onSort changes only the sort field and keeps the current sortOrder", async () => {
     const { result } = await renderUseLibrary()
 
     await act(async () => {
@@ -220,18 +220,58 @@ describe("useLibrary", () => {
     })
 
     expect(mockSetProp).toHaveBeenCalledWith("sort", "authors")
-    expect(mockSetProp).toHaveBeenCalledWith("sortOrder", "desc")
+    expect(mockSetProp).not.toHaveBeenCalledWith("sortOrder", expect.anything())
     expect(mockSearchLibrary).toHaveBeenCalled()
   })
 
-  test("onSort toggles sortOrder when same sort key is selected", async () => {
+  test("onSort does nothing when the same sort field is selected", async () => {
     const { result } = await renderUseLibrary()
+    mockSearchLibrary.mockClear()
 
     await act(async () => {
       await result.current.onSort("title")
     })
 
+    expect(mockSetProp).not.toHaveBeenCalled()
+    expect(mockSearchLibrary).not.toHaveBeenCalled()
+  })
+
+  test("onToggleSortOrder toggles sortOrder independently of the sort field", async () => {
+    const { result } = await renderUseLibrary()
+
+    await act(async () => {
+      await result.current.onToggleSortOrder()
+    })
+
     expect(mockSetProp).toHaveBeenCalledWith("sortOrder", "desc")
+    expect(mockSetProp).not.toHaveBeenCalledWith("sort", expect.anything())
+    expect(mockSearchLibrary).toHaveBeenCalled()
+  })
+
+  test("onToggleSortOrder switches from descending to ascending", async () => {
+    ;(useStores as vi.Mock).mockReturnValue({
+      calibreRootStore: {
+        ...mockCallibreRootStore,
+        selectedLibrary: {
+          ...mockSelectedLibrary,
+          searchSetting: {
+            ...mockSelectedLibrary.searchSetting,
+            sortOrder: "desc" as const,
+          },
+        },
+      },
+      settingStore: {
+        booksPerPage: 20,
+        addRecentSearch: vi.fn(),
+      },
+    })
+    const { result } = await renderUseLibrary()
+
+    await act(async () => {
+      await result.current.onToggleSortOrder()
+    })
+
+    expect(mockSetProp).toHaveBeenCalledWith("sortOrder", "asc")
   })
 
   test("applySavedSearch applies query, sort, sortOrder and vl then searches once", async () => {

@@ -91,6 +91,8 @@ const en = {
     sort: "Sort",
     asc: "ASC",
     desc: "DESC",
+    ascToggle: "Ascending (tap to switch to descending)",
+    descToggle: "Descending (tap to switch to ascending)",
   },
   virtualLibrary: {
     all: "All",

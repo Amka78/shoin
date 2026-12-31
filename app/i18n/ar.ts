@@ -80,6 +80,8 @@ const ar: Translations = {
     sort: "ترتيب",
     asc: "تصاعدي",
     desc: "تنازلي",
+    ascToggle: "تصاعدي (اضغط للتبديل إلى تنازلي)",
+    descToggle: "تنازلي (اضغط للتبديل إلى تصاعدي)",
   },
   virtualLibrary: {
     all: "الكل",

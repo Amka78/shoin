@@ -80,6 +80,8 @@ const ko: Translations = {
     sort: "정렬",
     asc: "오름차순",
     desc: "내림차순",
+    ascToggle: "오름차순 (누르면 내림차순)",
+    descToggle: "내림차순 (누르면 오름차순)",
   },
   virtualLibrary: {
     all: "전체",

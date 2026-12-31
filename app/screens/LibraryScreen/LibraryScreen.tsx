@@ -78,6 +78,7 @@ type LibrarySearchHeaderProps = {
   searchSuggestions: string[]
   onSearch: (searchCondition?: string) => Promise<void>
   onSort: (sortKey: string) => void
+  onToggleSortOrder: () => void
   onSelectVirtualLibrary: (vl: string | null) => Promise<void>
   applySavedSearch: (entry: SavedSearch) => Promise<void>
   completeSearchParameter: (text: string) => string
@@ -93,6 +94,7 @@ const LibrarySearchHeader = observer(function LibrarySearchHeader({
   searchSuggestions,
   onSearch,
   onSort,
+  onToggleSortOrder,
   onSelectVirtualLibrary,
   applySavedSearch,
   completeSearchParameter,
@@ -169,6 +171,7 @@ const LibrarySearchHeader = observer(function LibrarySearchHeader({
         selectedSortOrder={selectedLibrary?.searchSetting?.sortOrder ?? undefined}
         field={selectedLibrary?.sortField}
         onSortChange={onSort}
+        onSortOrderToggle={onToggleSortOrder}
         isLargeScreen={isLarge}
       />
     </HStack>
@@ -225,6 +228,7 @@ export const LibraryScreen: FC = observer(() => {
     onSearch,
     onSelectVirtualLibrary,
     onSort,
+    onToggleSortOrder,
     setHeaderSearchText,
   } = libraryHook
   const searchSuggestions = libraryHook.getSearchSuggestions()
@@ -482,6 +486,7 @@ export const LibraryScreen: FC = observer(() => {
           searchSuggestions={searchSuggestions}
           onSearch={onSearch}
           onSort={onSort}
+          onToggleSortOrder={onToggleSortOrder}
           onSelectVirtualLibrary={onSelectVirtualLibrary}
           applySavedSearch={applySavedSearch}
           completeSearchParameter={completeSearchParameter}
@@ -508,6 +513,7 @@ export const LibraryScreen: FC = observer(() => {
     onSearch,
     onSelectVirtualLibrary,
     onSort,
+    onToggleSortOrder,
     searchSuggestions,
     selectedLibrary,
     setHeaderSearchText,

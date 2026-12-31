@@ -401,21 +401,24 @@ export function useLibrary() {
     [search, selectedLibrary, settingStore],
   )
 
+  // ソート項目の選択と昇順/降順の切り替えは別操作。項目を変えても現在の並び順は引き継ぐ。
   const onSort = useCallback(
     (sortKey: string) => {
-      if (sortKey === selectedLibrary!.searchSetting!.sort) {
-        selectedLibrary!.searchSetting!.setProp(
-          "sortOrder",
-          selectedLibrary!.searchSetting!.sortOrder === "desc" ? "asc" : "desc",
-        )
-      } else {
-        selectedLibrary!.searchSetting!.setProp("sort", sortKey)
-        selectedLibrary!.searchSetting!.setProp("sortOrder", "desc")
-      }
+      if (sortKey === selectedLibrary!.searchSetting!.sort) return
+      selectedLibrary!.searchSetting!.setProp("sort", sortKey)
       search()
     },
     [search, selectedLibrary],
   )
+
+  // 未設定時は画面表示上の既定（降順）から昇順へ切り替える。
+  const onToggleSortOrder = useCallback(() => {
+    selectedLibrary!.searchSetting!.setProp(
+      "sortOrder",
+      selectedLibrary!.searchSetting!.sortOrder === "asc" ? "desc" : "asc",
+    )
+    search()
+  }, [search, selectedLibrary])
 
   const onChangeListStyle = useCallback(() => {
     setSearching(true)
@@ -465,6 +468,7 @@ export function useLibrary() {
     onSearch,
     onSelectVirtualLibrary,
     onSort,
+    onToggleSortOrder,
     searching,
     mobileViewStyle,
     desktopViewStyle,
