@@ -4,7 +4,7 @@ export default {
   app: {
     name: "shoin",
     identifier: "com.electrobun.shoin",
-    version: "0.1.12",
+    version: "0.1.13",
   },
   build: {
     mainProcess: "bun",

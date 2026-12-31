@@ -30,7 +30,7 @@ module.exports = {
     name: `Shoin${appNameSuffix}`,
     slug: "shoin",
     owner: "amka78",
-    version: "0.1.12",
+    version: "0.1.13",
     orientation: "default",
     icon: "./assets/images/app-icon.png",
     experiments: {
