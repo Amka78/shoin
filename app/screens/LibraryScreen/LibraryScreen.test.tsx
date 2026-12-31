@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react"
+import { BOOK_DETAIL_WINDOW_SIZE } from "@/components/Modals/bookDetailWindowSize"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import type { ReactNode } from "react"
 import {
   describe as baseDescribe,
@@ -16,6 +17,8 @@ const test = localizeTestRegistrar(baseTest)
 const useStoresMock = vi.fn()
 const useConvergenceMock = vi.fn()
 const openModalMock = vi.fn()
+const isElectrobunMock = vi.fn(() => false)
+const openDialogInNewWindowMock = vi.fn(async () => ({ saved: false, closedByUser: true }))
 const bookListItemProps: Array<Record<string, unknown>> = []
 const bookImageItemProps: Array<Record<string, unknown>> = []
 const libraryTableItemProps: Array<Record<string, unknown>> = []
@@ -314,6 +317,21 @@ vi.doMock("@/utils/bookImageCache", () => ({
   deleteCachedBookImages: vi.fn(),
 }))
 
+vi.doMock("@/utils/electrobunBridge", () => ({
+  closeViewerWindow: vi.fn(),
+  dialogComplete: vi.fn(),
+  dialogGetParams: vi.fn(),
+  dialogPollResult: vi.fn(),
+  getElectrobunWindowId: vi.fn(() => undefined),
+  isElectrobun: () => isElectrobunMock(),
+  openDialogWindow: vi.fn(),
+  openViewerWindow: vi.fn(),
+}))
+
+vi.doMock("@/utils/openDialogInNewWindow", () => ({
+  openDialogInNewWindow: openDialogInNewWindowMock,
+}))
+
 vi.doMock("@react-navigation/native", () => ({
   useIsFocused: () => true,
   useNavigation: () => navigationMock,
@@ -486,6 +504,7 @@ beforeEach(() => {
   libraryTableItemProps.length = 0
   scrollViewProps.length = 0
   selectionActionBarProps.length = 0
+  isElectrobunMock.mockReturnValue(false)
   vi.clearAllMocks()
 })
 
@@ -846,5 +865,47 @@ describe("LibraryScreen", () => {
     fireEvent.click(within(container).getByTestId("mock-search-submit"))
 
     expect(selectedLibrary.searchSetting.setProp).toHaveBeenCalledWith("query", "tolkien")
+  })
+
+  test("opens the book detail in a child window on Electrobun", async () => {
+    isElectrobunMock.mockReturnValue(true)
+
+    const { selectedLibrary } = renderLibraryScreen({ viewMode: "grid" })
+    const library = selectedLibrary as unknown as {
+      books: Map<string, unknown>
+      selectedBook: unknown
+      setBook: (bookId: number) => boolean
+    }
+    library.selectedBook = library.books.get("1")
+    library.setBook = vi.fn(() => true)
+
+    const firstItem = bookImageItemProps[0] as {
+      detailMenuProps?: { onOpenBookDetail?: () => void }
+    }
+    expect(firstItem.detailMenuProps?.onOpenBookDetail).toBeInstanceOf(Function)
+
+    await act(async () => {
+      firstItem.detailMenuProps?.onOpenBookDetail?.()
+    })
+
+    await waitFor(() => expect(openDialogInNewWindowMock).toHaveBeenCalledTimes(1))
+    const call = (openDialogInNewWindowMock.mock.calls[0] as unknown[])[0] as {
+      dialogType: string
+      params: Record<string, unknown>
+      width?: number
+      height?: number
+    }
+    expect(call.dialogType).toBe("BookDetailModal")
+    expect(call.params).toMatchObject({
+      bookId: 1,
+      bookTitle: "Dune",
+      libraryId: "test-library",
+    })
+    expect(typeof call.params.imageUrl).toBe("string")
+    // 編集の 960x680 ではなく、詳細の内容サイズ（表紙＋メニュー＋項目）で開く
+    expect(call.width).toBe(BOOK_DETAIL_WINDOW_SIZE.width)
+    expect(call.height).toBe(BOOK_DETAIL_WINDOW_SIZE.height)
+    // 子ウィンドウで開くときは、同じウィンドウ内の詳細モーダルは使わない
+    expect(openModalMock).not.toHaveBeenCalledWith("BookDetailModal", expect.anything())
   })
 })

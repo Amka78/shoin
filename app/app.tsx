@@ -19,6 +19,8 @@ import { SafeAreaProvider, initialWindowMetrics } from "react-native-safe-area-c
 
 import { GluestackUIProvider } from "@gluestack-ui/themed"
 import { GestureHandlerRootView } from "react-native-gesture-handler"
+import { ModalProvider, createModalStack } from "react-native-modalfy"
+import { modalConfig } from "./components/Modals/ModalConfig"
 import Config from "./config"
 import { useInitialRootStore } from "./models"
 import { AppNavigator, type NavigationStateLike, useNavigationPersistence } from "./navigators"
@@ -93,6 +95,11 @@ if (__DEV__) {
 }
 
 export const NAVIGATION_PERSISTENCE_KEY = "NAVIGATION_STATE"
+
+// ダイアログの子ウィンドウはフルアプリを起動しないため、自前の modal スタックを持つ。
+// 詳細（BookDetailModal）のサブモーダル（変換・編集・OCR・Mihiraki・削除確認など）を
+// このウィンドウ内に開くために使う。
+const dialogModalStack = createModalStack(modalConfig, {})
 
 interface AppProps {
   hideSplashScreen: () => Promise<void>
@@ -207,11 +214,14 @@ function App(props: AppProps) {
   }
 
   // ダイアログの子ウィンドウ（?dialog=...&windowId=...）でもフルアプリを起動しない。
-  // DialogWindowRoot が指定モーダル（BookEditModal 等）を直接描画する。
+  // DialogWindowRoot が指定モーダル（BookEditModal / BookDetailModal）を直接描画する。
+  // 詳細のサブモーダルをウィンドウ内に開くため、modalfy のスタックだけは用意する。
   if (isDialogWindow()) {
     return (
       <SubWindowProviders colorScheme={colorScheme}>
-        <DialogWindowRoot />
+        <ModalProvider stack={dialogModalStack}>
+          <DialogWindowRoot />
+        </ModalProvider>
       </SubWindowProviders>
     )
   }

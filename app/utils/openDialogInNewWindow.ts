@@ -15,6 +15,10 @@ type OpenDialogInNewWindowOptions = {
   dialogType: string
   /** モーダル側へ渡すパラメータ（JSON シリアライズ可能な値のみ。windowId は不要） */
   params: Record<string, unknown>
+  /** ウィンドウ幅（未指定はメインプロセスの既定 960） */
+  width?: number
+  /** ウィンドウ高さ（未指定はメインプロセスの既定 680） */
+  height?: number
 }
 
 /**
@@ -31,6 +35,8 @@ export async function openDialogInNewWindow(
   const { ok, dialogId } = await openDialogWindow({
     dialogType: options.dialogType,
     params: options.params,
+    width: options.width,
+    height: options.height,
   })
   if (!ok || !dialogId) {
     return { saved: false, closedByUser: true }

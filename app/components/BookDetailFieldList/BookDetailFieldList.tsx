@@ -8,14 +8,22 @@ export type BookDetailFieldListProps = {
   fieldMetadataList: FieldMetadataMap
   book: Book
   onFieldPress: (fieldValue: string) => void
+  /** 高さの決まった親の中で、残りの高さを埋めてスクロールさせる */
+  fillHeight?: boolean
+  /** 行の寄せ。デスクトップの詳細ではボタン列と同じ左端に揃えるため "start" を渡す。 */
+  alignment?: "center" | "start"
 } & ComponentProps<typeof Box>
 
 const ExcludeFields = ["title", "sort"]
 
 export function BookDetailFieldList(props: BookDetailFieldListProps) {
+  const { alignment, fillHeight, ...boxProps } = props
+  const fillProps = fillHeight ? { flex: 1, minHeight: 0 } : {}
+  const scrollViewProps = fillHeight ? { flex: 1 } : {}
+
   return (
-    <Box {...props}>
-      <ScrollView>
+    <Box {...boxProps} {...fillProps}>
+      <ScrollView {...scrollViewProps}>
         {props.fieldNameList.map((fieldName) => {
           const fieldMetadata = props.fieldMetadataList.get(fieldName)
           const value = (props.book.metaData as unknown as Record<string, unknown>)[fieldName]
@@ -33,6 +41,7 @@ export function BookDetailFieldList(props: BookDetailFieldListProps) {
               value={value as string | string[] | number | Date}
               fieldMetadata={fieldMetadata}
               onLinkPress={props.onFieldPress}
+              alignment={alignment}
             />
           ) : undefined
         })}

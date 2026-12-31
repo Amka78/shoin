@@ -141,6 +141,10 @@ export type AppRPCType = {
           dialogType: string
           /** モーダル側へ渡すパラメータ（JSON シリアライズ可能な値のみ） */
           params: Record<string, unknown>
+          /** ウィンドウ幅（未指定は 960）。本詳細のように内容サイズで開く場合に指定する */
+          width?: number
+          /** ウィンドウ高さ（未指定は 680） */
+          height?: number
         }
         response: {
           ok: boolean

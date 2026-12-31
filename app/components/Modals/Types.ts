@@ -41,6 +41,8 @@ export type ModalStackParams = {
   LoginModal: { onLoginPress?: (data: LoginType) => void }
   BookDetailModal: {
     imageUrl: string
+    /** imageUrl の取得に必要な認証ヘッダー（未指定時はヘッダーなしで表示） */
+    imageHeaders?: Record<string, string>
     selectedBook?: Book
     fieldNameList?: string[]
     fieldMetadataList?: FieldMetadataMap

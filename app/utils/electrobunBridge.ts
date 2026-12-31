@@ -248,6 +248,10 @@ export type DialogWindowParams = {
   dialogType: string
   /** モーダル側へ渡すパラメータ（JSON シリアライズ可能な値のみ） */
   params: Record<string, unknown>
+  /** ウィンドウ幅（未指定はメインプロセスの既定 960） */
+  width?: number
+  /** ウィンドウ高さ（未指定はメインプロセスの既定 680） */
+  height?: number
 }
 
 export type DialogResult = Record<string, unknown>

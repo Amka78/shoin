@@ -7,6 +7,8 @@ export type BookDetailFieldProps = {
   value: string | string[] | number | Date
   fieldMetadata: FieldMetadata
   onLinkPress?: (link: string) => void
+  /** 行の寄せ。デスクトップの詳細ではボタン列と同じ左端に揃えるため "start" を渡す。 */
+  alignment?: "center" | "start"
 }
 
 const onLinkPress = (
@@ -85,7 +87,7 @@ export function BookDetailField(props: BookDetailFieldProps) {
       key={props.fieldMetadata.label}
       alignItems="center"
       space="md"
-      justifyContent={"center"}
+      justifyContent={props.alignment === "start" ? "flex-start" : "center"}
     >
       <Text width={"$24"} isTruncated={true} fontWeight="bold">
         {props.fieldMetadata.name}

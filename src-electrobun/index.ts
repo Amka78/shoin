@@ -334,7 +334,7 @@ const rpc = BrowserView.defineRPC<AppRPCType>({
       // ライブラリ行の「編集」等から 2 枚目の BrowserWindow を生成する。
       // ウィンドウ側は ?dialog=...&windowId=... の deep-link で DialogWindowRoot を
       // 起動し、dialogGetParams で引数を受け取ってモーダルを直接描画する。
-      openDialogWindow: async ({ dialogType, params }) => {
+      openDialogWindow: async ({ dialogType, params, width, height }) => {
         try {
           const id = `dialog-${++dialogWindowSeq}`
           const baseUrl = devServerUrl ?? localServer.appUrl
@@ -345,9 +345,10 @@ const rpc = BrowserView.defineRPC<AppRPCType>({
 
           const dialogWindow = new BrowserWindow({
             title: bookTitle ? `Shoin - ${bookTitle}` : "Shoin",
+            // サイズ未指定（編集など）は従来の 960x680。本詳細は内容サイズを指定してくる。
             frame: {
-              width: 960,
-              height: 680,
+              width: width ?? 960,
+              height: height ?? 680,
             },
             // モーダルなので最小化させない（最小化されると親側の scrim だけが残る）
             styleMask: { Miniaturizable: false },
