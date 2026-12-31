@@ -54,6 +54,16 @@ bun run version <patch|minor|major|x.y.z> [--push]
 
 本番（production）チャンネルへの OTA は `eas update --channel production`（リリース手順に合わせて手動実行）。
 
+## デバッグビルド（手動）
+
+ネイティブ変更の動作確認用に、debug（development プロファイル = `expo-dev-client`）の APK を Actions から手動ビルドできます（`android-debug.yml`）。
+
+1. GitHub の Actions タブ → **Android Debug Build (Manual)** → **Run workflow**
+2. 必要ならビルド対象の ref を入力して実行（空なら既定ブランチ）
+3. 完了後、`shoin-debug.apk` が**ワークフローの成果物**（`android-debug`、7 日保持）に添付される。Release は作成しない
+
+debug ビルドは JS バンドルを内包しないため、起動には Metro（`bun start` など）への接続が必要。リリース検証は Preview APK（上記）を使う。
+
 ## 手動で push する場合
 
 ```sh

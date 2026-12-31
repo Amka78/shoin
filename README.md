@@ -148,6 +148,7 @@ The image also works with Watchtower for automatic updates; `docker-compose.yml`
 - `bun run eas:android:prod` / `bun run eas:ios:prod` — production builds
 - Pushing a `v*` tag publishes a preview OTA update and the web/Docker artifacts; it does **not** build an APK
 - To rebuild the preview APK, run the **Preview APK Build (Manual)** workflow
+- For a debug (dev client) APK, run the **Android Debug Build (Manual)** workflow; the APK is attached to the workflow artifacts only
 
 See [RELEASE.md](./RELEASE.md) for release steps and [EAS_BUILD.md](./EAS_BUILD.md) for build troubleshooting.
 
