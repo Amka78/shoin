@@ -24,6 +24,7 @@ import { observer } from "mobx-react-lite"
 import React from "react"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
+  Animated,
   type FlexAlignType,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -88,6 +89,8 @@ type FlashListCompatProps = {
   key?: string
   data: number[] | FacingPageType[]
   extraData?: unknown
+  initialScrollIndex?: number | null
+  onLoad?: () => void
   renderItem: ListRenderItem<number | FacingPageType>
   horizontal?: boolean
   pagingEnabled?: boolean
@@ -159,7 +162,6 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
     props.performanceMode === "web-pdf" ||
     (props.performanceMode === "android-pdf" && Platform.OS === "android")
   const isHorizontalReading = viewerHook.readingStyle !== "verticalScroll"
-  const flashListAxisKey = isHorizontalReading ? "horizontal" : "vertical"
   const isInverted =
     viewerHook.pageDirection === "left" && viewerHook.readingStyle !== "verticalScroll"
   const { useReversedData, useTransformInvert, usePagingEnabled } =
@@ -230,6 +232,7 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
     scrollToIndex,
     getScrollIndexForPage,
     getIndexForReadingStyleChange,
+    anchoredPage,
   } = useBookViewerState({
     totalPage: props.totalPage,
     initialPage: props.initialPage,
@@ -240,6 +243,57 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
     flashListRef,
   })
   const displayData: typeof data = useReversedData ? ([...data].reverse() as typeof data) : data
+  // 読書スタイルが変わるとアイテム構造（1 ページ / 見開き）と寸法が変わるため、
+  // FlashList は key で作り直す（horizontal のライブ切替は FlashList が実行時エラーにする）。
+  // そのとき先頭（表紙の 1 枚）から始まって見開きへスクロールするのを避けるため、
+  // 直近に読んでいたページの位置を initialScrollIndex で渡す。
+  const initialScrollIndex =
+    anchoredPage !== undefined
+      ? mapBookViewerIndex(getScrollIndexForPage(anchoredPage), displayData.length, useReversedData)
+      : undefined
+
+  // FlashList を key で作り直した直後は、アイテムの実寸が測れるまでの数フレームだけ
+  // 推定寸法（既定 200px）で配置され、別ページや左右に離れた 2 枚が一瞬見える。
+  // 初回レイアウト（onLoad）と着地（restore-scroll）が終わるまで隠し、
+  // 最後に短くフェードインして切り替えを見せる。
+  const [revealedReadingStyle, setRevealedReadingStyle] = useState(viewerHook.readingStyle)
+  const [listOpacity] = useState(() => new Animated.Value(1))
+  const listHidden = revealedReadingStyle !== viewerHook.readingStyle
+  const revealList = useCallback(() => {
+    setRevealedReadingStyle(viewerHook.readingStyle)
+  }, [viewerHook.readingStyle])
+
+  useEffect(() => {
+    if (listHidden) {
+      listOpacity.setValue(0)
+      return
+    }
+    Animated.timing(listOpacity, {
+      toValue: 1,
+      duration: 120,
+      useNativeDriver: Platform.OS !== "web",
+    }).start()
+  }, [listHidden, listOpacity])
+
+  // 初回レイアウトが通知されない場合でもリストを出しっぱなしにしないための保険
+  useEffect(() => {
+    if (!listHidden) {
+      return undefined
+    }
+    const timeout = setTimeout(revealList, 500)
+    return () => clearTimeout(timeout)
+  }, [listHidden, revealList])
+
+  const handleListLoad = useCallback(() => {
+    // 横読みでは restore-scroll（実寸ベースの着地）が終わったタイミングで表示する。
+    // 縦スクロールは restore-scroll が無いので、初回レイアウト後に表示する。
+    if (isHorizontalReading) {
+      return
+    }
+    runOnNextFrame(() => {
+      runOnNextFrame(revealList)
+    })
+  }, [isHorizontalReading, revealList])
   // Layout effect so the ref is fresh before the viewer hook's passive effects
   // (initial page / reading-style conversion) call scrollToIndex in the same commit.
   useLayoutEffect(() => {
@@ -595,6 +649,9 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
       return undefined
     }
 
+    // 読書スタイルが変わると FlashList は key で作り直される（新しいリストは
+    // initialScrollIndex で開く）。作り直し直後は推定寸法で配置されている可能性が
+    // あるため、実寸が確定したフレームで現在 index に着地し直す。
     let secondFrame: number | undefined
     const firstFrame = runOnNextFrame(() => {
       secondFrame = runOnNextFrame(() => {
@@ -607,6 +664,8 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
           index: latestHorizontalIndexRef.current,
           animated: false,
         })
+        // 着地後にリストを表示する（再マウント直後の推定寸法フレームを隠す）
+        revealList()
       })
     })
 
@@ -616,7 +675,7 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
         cancelScheduledFrame(secondFrame)
       }
     }
-  }, [currentHorizontalLayoutKey, pages])
+  }, [currentHorizontalLayoutKey, pages, revealList])
 
   // react-native-web は onMomentumScrollEnd / onScrollEndDrag を発火しない
   // （ScrollViewBase の handleScrollEnd が呼ぶのは onScroll のみ）ため、web では
@@ -935,50 +994,57 @@ export const BookViewer = observer(function BookViewer(props: BookViewerProps) {
         ) : pages ? (
           <Box style={styles.viewerRoot} alignSelf="center" width={listViewportWidth}>
             <Box style={listContainerStyle}>
-              <FlashListCompat
-                key={flashListAxisKey}
-                data={displayData}
-                extraData={flashListLayoutKey}
-                renderItem={renderItem}
-                horizontal={isHorizontalReading}
-                // web で pagingEnabled を有効にすると RN-web が scroll-snap-type: x mandatory を
-                // 付与し、FlashList の仮想化と衝突してスクロール位置が 0 へ引き戻される。
-                // 代わりに上記の idle 検出によるスナップでページ合わせを行う。
-                pagingEnabled={isHorizontalReading && usePagingEnabled}
-                {...invertedProps}
-                ref={flashListInstanceRef}
-                keyExtractor={(_, index) => `${index}`}
-                onViewableItemsChanged={isHorizontalReading ? undefined : onViewableItemsChanged}
-                onMomentumScrollEnd={isHorizontalReading ? onListScrollSettled : undefined}
-                onScrollEndDrag={
-                  isHorizontalReading && !isAndroidPdfMode && !isWeb
-                    ? onListScrollSettled
-                    : undefined
-                }
-                viewabilityConfig={{
-                  itemVisiblePercentThreshold: isWeb ? 95 : 100,
-                }}
-                estimatedItemSize={estimatedItemSize}
-                estimatedListSize={{ width: listViewportWidth, height: dimension.height }}
-                drawDistance={drawDistance}
-                overrideItemLayout={
-                  !useFixedItemSize
-                    ? undefined
-                    : (layout, _, index) => {
-                        const mutableLayout = layout as {
-                          span?: number
-                          size?: number
-                          offset?: number
+              <Animated.View
+                style={[styles.listFade, listHidden ? styles.listHidden : { opacity: listOpacity }]}
+                pointerEvents={listHidden ? "none" : "auto"}
+              >
+                <FlashListCompat
+                  key={viewerHook.readingStyle}
+                  initialScrollIndex={initialScrollIndex}
+                  onLoad={handleListLoad}
+                  data={displayData}
+                  extraData={flashListLayoutKey}
+                  renderItem={renderItem}
+                  horizontal={isHorizontalReading}
+                  // web で pagingEnabled を有効にすると RN-web が scroll-snap-type: x mandatory を
+                  // 付与し、FlashList の仮想化と衝突してスクロール位置が 0 へ引き戻される。
+                  // 代わりに上記の idle 検出によるスナップでページ合わせを行う。
+                  pagingEnabled={isHorizontalReading && usePagingEnabled}
+                  {...invertedProps}
+                  ref={flashListInstanceRef}
+                  keyExtractor={(_, index) => `${index}`}
+                  onViewableItemsChanged={isHorizontalReading ? undefined : onViewableItemsChanged}
+                  onMomentumScrollEnd={isHorizontalReading ? onListScrollSettled : undefined}
+                  onScrollEndDrag={
+                    isHorizontalReading && !isAndroidPdfMode && !isWeb
+                      ? onListScrollSettled
+                      : undefined
+                  }
+                  viewabilityConfig={{
+                    itemVisiblePercentThreshold: isWeb ? 95 : 100,
+                  }}
+                  estimatedItemSize={estimatedItemSize}
+                  estimatedListSize={{ width: listViewportWidth, height: dimension.height }}
+                  drawDistance={drawDistance}
+                  overrideItemLayout={
+                    !useFixedItemSize
+                      ? undefined
+                      : (layout, _, index) => {
+                          const mutableLayout = layout as {
+                            span?: number
+                            size?: number
+                            offset?: number
+                          }
+                          mutableLayout.size = estimatedItemSize
+                          mutableLayout.offset = estimatedItemSize * index
                         }
-                        mutableLayout.size = estimatedItemSize
-                        mutableLayout.offset = estimatedItemSize * index
-                      }
-                }
-                removeClippedSubviews={useFixedItemLayout}
-                windowSize={windowSize}
-                initialNumToRender={1}
-                maxToRenderPerBatch={maxToRenderPerBatch}
-              />
+                  }
+                  removeClippedSubviews={useFixedItemLayout}
+                  windowSize={windowSize}
+                  initialNumToRender={1}
+                  maxToRenderPerBatch={maxToRenderPerBatch}
+                />
+              </Animated.View>
             </Box>
           </Box>
         ) : null}
@@ -1058,6 +1124,12 @@ const styles = StyleSheet.create({
   },
   list: {
     flex: 1,
+  },
+  listFade: {
+    flex: 1,
+  },
+  listHidden: {
+    opacity: 0,
   },
   listInverted: {
     flex: 1,

@@ -1,4 +1,5 @@
-import { renderHook } from "@testing-library/react"
+import type { BookReadingStyleType } from "@/type/types"
+import { act, renderHook } from "@testing-library/react"
 import {
   type FlashListHandle,
   createPageStyles,
@@ -67,6 +68,109 @@ describe("useBookViewerState", () => {
     )
 
     expect(result.current.setAutoPageTurning).toBeDefined()
+  })
+
+  test("readingStyle が変わっても同じページを保つ index に変換してスクロールする", () => {
+    vi.useFakeTimers()
+    const flashListRef = createFlashListRef()
+
+    const { result, rerender } = renderHook(
+      ({ readingStyle }: { readingStyle: BookReadingStyleType }) =>
+        useBookViewerState({
+          totalPage: 30,
+          initialPage: 22,
+          readingStyle,
+          onPageChange: vi.fn(),
+          onLastPage: vi.fn(),
+          initialAutoPageTurnIntervalMs: 1000,
+          flashListRef,
+        }),
+      { initialProps: { readingStyle: "facingPageWithTitle" as BookReadingStyleType } },
+    )
+
+    // 見開きでは page 22 は {p1:21,p2:22} の index 11。表示ページは見開きの先頭 (21)
+    act(() => {
+      vi.advanceTimersByTime(100)
+    })
+    expect(flashListRef.current.scrollToIndex).toHaveBeenLastCalledWith({
+      index: 11,
+      animated: false,
+    })
+    expect(result.current.currentPage).toBe(21)
+
+    // 単ページ（縦向き）に切り替えると page 22 の index 22 へ移り、ページが飛ばない。
+    // リストは key で作り直されるため、ここではスクロールせず状態だけ変換する。
+    const scrollToIndexMock = vi.mocked(flashListRef.current.scrollToIndex)
+    scrollToIndexMock.mockClear()
+    rerender({ readingStyle: "singlePage" as BookReadingStyleType })
+    act(() => {
+      vi.advanceTimersByTime(100)
+    })
+
+    expect(result.current.scrollIndex).toBe(22)
+    expect(scrollToIndexMock).not.toHaveBeenCalled()
+
+    vi.useRealTimers()
+  })
+
+  test("軸が変わる切替では再マウントに任せてスクロールしない", () => {
+    vi.useFakeTimers()
+    const flashListRef = createFlashListRef()
+
+    const { result, rerender } = renderHook(
+      ({ readingStyle }: { readingStyle: BookReadingStyleType }) =>
+        useBookViewerState({
+          totalPage: 30,
+          initialPage: 22,
+          readingStyle,
+          onPageChange: vi.fn(),
+          onLastPage: vi.fn(),
+          initialAutoPageTurnIntervalMs: 1000,
+          flashListRef,
+        }),
+      { initialProps: { readingStyle: "facingPageWithTitle" as BookReadingStyleType } },
+    )
+
+    act(() => {
+      vi.advanceTimersByTime(100)
+    })
+    const scrollToIndexMock = vi.mocked(flashListRef.current.scrollToIndex)
+    expect(scrollToIndexMock).toHaveBeenLastCalledWith({ index: 11, animated: false })
+
+    scrollToIndexMock.mockClear()
+    rerender({ readingStyle: "verticalScroll" as BookReadingStyleType })
+    act(() => {
+      vi.advanceTimersByTime(100)
+    })
+
+    // FlashList は key で作り直され、位置は initialScrollIndex で決まる
+    expect(result.current.scrollIndex).toBe(22)
+    expect(result.current.anchoredPage).toBe(22)
+    expect(scrollToIndexMock).not.toHaveBeenCalled()
+
+    vi.useRealTimers()
+  })
+
+  test("ページ送りに追従して anchoredPage が更新される", () => {
+    const flashListRef = createFlashListRef()
+
+    const { result } = renderHook(() =>
+      useBookViewerState({
+        totalPage: 60,
+        initialPage: 0,
+        readingStyle: "singlePage",
+        onPageChange: vi.fn(),
+        onLastPage: vi.fn(),
+        initialAutoPageTurnIntervalMs: 1000,
+        flashListRef,
+      }),
+    )
+
+    act(() => {
+      result.current.scrollToIndex(30, false)
+    })
+
+    expect(result.current.anchoredPage).toBe(30)
   })
 })
 
