@@ -54,7 +54,6 @@ let BookPage: typeof import("./BookPage").BookPage
 beforeAll(async () => {
   ;({ BookPage } = await import("./BookPage"))
 })
-
 describe("BookPage", () => {
   test("renders an image with the provided URI", () => {
     const { container } = render(
@@ -188,6 +187,63 @@ describe("BookPage", () => {
 
     const lastSource = capturedSources[capturedSources.length - 1] as { uri?: string }
     expect(lastSource?.uri).toBe("http://example.com/page2.jpg")
+  })
+
+  test("remembers the measured page size so a remount keeps the aspect ratio", async () => {
+    const capturedStyles: Array<{ width?: number; height?: number }> = []
+    let fireLoad: ((event: { source: { width: number; height: number } }) => void) | null = null
+
+    const dimensionComponentsMock = {
+      ...componentsMock,
+      Image: (props: {
+        style?: { width?: number; height?: number }
+        onLoad?: (event: { source: { width: number; height: number } }) => void
+      }) => {
+        capturedStyles.push(props.style ?? {})
+        fireLoad = (event) => {
+          props.onLoad?.(event)
+        }
+        return <img src="page" alt="page" />
+      },
+    }
+
+    vi.doMock("@/components", () => dimensionComponentsMock)
+    vi.doMock(
+      "/home/amka78/private/open-bookshelf/app/components/index.ts",
+      () => dimensionComponentsMock,
+    )
+    vi.resetModules()
+    const { BookPage: Page, clearPageDimensionCacheForTests } = await import("./BookPage")
+    clearPageDimensionCacheForTests()
+
+    const first = render(
+      <Page
+        source={{ uri: "http://example.com/cached.jpg" }}
+        availableWidth={400}
+        availableHeight={400}
+      />,
+    )
+    // onLoad 前はビューポート全体サイズで描画する
+    expect(capturedStyles[capturedStyles.length - 1]).toEqual({ width: 400, height: 400 })
+
+    act(() => {
+      fireLoad?.({ source: { width: 800, height: 1200 } })
+    })
+    expect(capturedStyles[capturedStyles.length - 1]?.height).toBe(400)
+    expect(capturedStyles[capturedStyles.length - 1]?.width).toBeCloseTo(266.67, 2)
+
+    first.unmount()
+
+    // 再マウント（向き変更など）でも onLoad を待たずに実寸比で描画される
+    render(
+      <Page
+        source={{ uri: "http://example.com/cached.jpg" }}
+        availableWidth={400}
+        availableHeight={400}
+      />,
+    )
+    expect(capturedStyles[capturedStyles.length - 1]?.height).toBe(400)
+    expect(capturedStyles[capturedStyles.length - 1]?.width).toBeCloseTo(266.67, 2)
   })
 
   test("retries the image after a load error with backoff and stops after the cap", async () => {

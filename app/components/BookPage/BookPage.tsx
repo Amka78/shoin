@@ -28,6 +28,33 @@ const LAST_IMAGE_RETRY_DELAY_MS = IMAGE_RETRY_DELAYS_MS.at(-1) ?? 4000
 
 type ImageDimension = { width: number; height: number }
 
+// 端末の向き変更（横/縦の切替）で BookPage が再マウントされると、onLoad が返るまで
+// 実寸が分からず、いったんビューポート全体サイズで描画してから正しい縦横比に
+// 戻るため、画像が二段階でリサイズして見える。URI → 実寸をモジュールレベルで
+// 覚えておき、マウント直後から正しい縦横比で描画する。
+const PAGE_DIMENSION_CACHE_MAX_ENTRIES = 512
+const pageDimensionCache = new Map<string, ImageDimension>()
+
+export function rememberPageDimension(uri: string | undefined, dimension: ImageDimension) {
+  if (!uri) return
+  // Map の挿入順を LRU として使う（再挿入で最新に移動）
+  pageDimensionCache.delete(uri)
+  pageDimensionCache.set(uri, dimension)
+  while (pageDimensionCache.size > PAGE_DIMENSION_CACHE_MAX_ENTRIES) {
+    const oldestUri = pageDimensionCache.keys().next().value
+    if (oldestUri === undefined) break
+    pageDimensionCache.delete(oldestUri)
+  }
+}
+
+export function getRememberedPageDimension(uri: string | undefined) {
+  return uri ? pageDimensionCache.get(uri) : undefined
+}
+
+export function clearPageDimensionCacheForTests() {
+  pageDimensionCache.clear()
+}
+
 const getContainedDimension = (
   sourceDimension: ImageDimension,
   windowDimension: { width: number; height: number },
@@ -63,7 +90,12 @@ const getSourceUri = (source: ImageProps["source"]): string | undefined => {
 // parent passes a new source object with the same URI (e.g. auth headers object
 // recreated on every render). Keep the previous object until the URI changes.
 export function BookPage(props: BookImageProps) {
-  const [sourceDimension, setSourceDimension] = useState<ImageDimension>()
+  // 実寸は URI とセットで保持する。別ページに差し替えられた直後に前ページの実寸を
+  // 使わないよう、URI が一致するときだけ有効にする。
+  const [measuredDimension, setMeasuredDimension] = useState<{
+    uri?: string
+    dimension?: ImageDimension
+  }>({})
   const [retryToken, setRetryToken] = useState(0)
   const [retrySource, setRetrySource] = useState<ImageProps["source"]>()
   const retryAttemptRef = useRef(0)
@@ -116,8 +148,14 @@ export function BookPage(props: BookImageProps) {
   const effectiveSource =
     retrySource && getSourceUri(retrySource) === sourceUri ? retrySource : stableSource
 
-  const dimension = sourceDimension
-    ? getContainedDimension(sourceDimension, {
+  // 実寸は (1) 過去に読み込んだページのキャッシュ、(2) このインスタンスで直近に
+  // onLoad した実寸、の順に使う。どちらも無い場合だけビューポート全体で描画する。
+  const intrinsicDimension =
+    getRememberedPageDimension(sourceUri) ??
+    (measuredDimension.uri === sourceUri ? measuredDimension.dimension : undefined)
+
+  const dimension = intrinsicDimension
+    ? getContainedDimension(intrinsicDimension, {
         width: viewportWidth,
         height: viewportHeight,
       })
@@ -189,11 +227,17 @@ export function BookPage(props: BookImageProps) {
         })
         if (!e?.source?.height || !e?.source?.width) {
           // Web can omit source dimensions; fall back to window size.
-          setSourceDimension({ height: viewportHeight, width: viewportWidth })
+          // 推測値なのでキャッシュには残さない。
+          setMeasuredDimension({
+            uri: sourceUri,
+            dimension: { height: viewportHeight, width: viewportWidth },
+          })
           return
         }
 
-        setSourceDimension({ height: e.source.height, width: e.source.width })
+        const imageDimension = { height: e.source.height, width: e.source.width }
+        rememberPageDimension(sourceUri, imageDimension)
+        setMeasuredDimension({ uri: sourceUri, dimension: imageDimension })
       }}
     />
   )
