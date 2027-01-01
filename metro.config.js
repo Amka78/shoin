@@ -8,6 +8,23 @@ const path = require("path")
 // Expo Go 互換の実装に差し替えるために利用する。
 const USE_EXPO_GO = process.env.USE_EXPO_GO === "true"
 
+// Storybook の stories は通常のアプリ／デバッグビルドでは実行されないが、
+// app/app.tsx の静的な require("../.storybook/native") を Metro が辿るため、
+// storybook/test など Node 標準モジュール（tty）に依存するモジュールまで
+// バンドルされ、ネイティブのバンドルが失敗する。
+// EXPO_PUBLIC_STORYBOOK_ENABLED=true（bun run storybook-native）のときだけ実体を解決する。
+const STORYBOOK_ENABLED = process.env.EXPO_PUBLIC_STORYBOOK_ENABLED === "true"
+const STORYBOOK_DIR = path.join(__dirname, ".storybook") + path.sep
+const STORYBOOK_DISABLED_STUB = path.join(__dirname, ".storybook/native/disabled.ts")
+
+// Storybook を有効にしたときだけ、Node 標準モジュールを最小シムへ解決する。
+// storybook/internal/instrumenter（stories の storybook/test 経由で同梱）は
+// tinyrainbow が require("tty") するため、Hermes ではそのまま解決できない。
+const STORYBOOK_NODE_SHIMS = {
+  tty: path.join(__dirname, ".storybook/native/shims/tty.js"),
+  os: path.join(__dirname, ".storybook/native/shims/os.js"),
+}
+
 const axiosBrowserEntry = path.resolve(__dirname, "node_modules/axios/dist/browser/axios.cjs")
 const EXPO_VARIANT_SOURCE_EXTS = new Set([".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"])
 
@@ -51,6 +68,14 @@ config.resolver.extraNodeModules = {
 }
 
 const defaultResolveRequest = config.resolver.resolveRequest
+
+function resolveRequestWithDefaults(context, moduleName, platform) {
+  if (defaultResolveRequest) {
+    return defaultResolveRequest(context, moduleName, platform)
+  }
+  return context.resolveRequest(context, moduleName, platform)
+}
+
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (
     moduleName === "axios" ||
@@ -63,11 +88,26 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     }
   }
 
-  if (defaultResolveRequest) {
-    return defaultResolveRequest(context, moduleName, platform)
+  // Storybook 有効時のネイティブビルドだけ、Node 標準モジュールをシムへ差し替える
+  // （解決前に返す必要がある: Metro は未解決の tty をエラーにするため）
+  if (STORYBOOK_ENABLED && platform !== "web" && STORYBOOK_NODE_SHIMS[moduleName]) {
+    return { type: "sourceFile", filePath: STORYBOOK_NODE_SHIMS[moduleName] }
   }
 
-  return context.resolveRequest(context, moduleName, platform)
+  const resolved = resolveRequestWithDefaults(context, moduleName, platform)
+
+  // Storybook を無効にしたビルドでは stories 一式をスタブへ差し替える
+  // （stories は実行されないので、バンドルから外しても動作に影響しない）。
+  if (
+    !STORYBOOK_ENABLED &&
+    resolved &&
+    resolved.type === "sourceFile" &&
+    resolved.filePath.startsWith(STORYBOOK_DIR)
+  ) {
+    return { type: "sourceFile", filePath: STORYBOOK_DISABLED_STUB }
+  }
+
+  return resolved
 }
 
 // pdfjs-dist は npm から削除し、CDN 経由でロードするため特別な設定は不要
