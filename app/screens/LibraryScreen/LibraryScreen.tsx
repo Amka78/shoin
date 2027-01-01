@@ -17,7 +17,6 @@ import {
   buildTagQuery,
   normalizeTagQuery,
 } from "@/components"
-import { BOOK_DETAIL_WINDOW_SIZE } from "@/components/Modals/bookDetailWindowSize"
 import { useBulkDownloadBooks } from "@/hooks/useBulkDownloadBooks"
 import { useConvergence } from "@/hooks/useConvergence"
 import { useDeleteBook } from "@/hooks/useDeleteBook"
@@ -31,9 +30,7 @@ import type { ApppNavigationProp } from "@/navigators/types"
 import { api } from "@/services/api"
 import { deleteCachedBookImages } from "@/utils/bookImageCache"
 import { getGridCoverSize, getGridNumColumns } from "@/utils/coverSize"
-import { isElectrobun } from "@/utils/electrobunBridge"
 import { getNextLibraryViewMode, normalizeLibraryViewMode } from "@/utils/libraryViewMode"
-import { openDialogInNewWindow } from "@/utils/openDialogInNewWindow"
 import { openViewerInNewWindow } from "@/utils/openViewerInNewWindow"
 import { perfLog, perfNow } from "@/utils/perf"
 import { useIsFocused, useNavigation } from "@react-navigation/native"
@@ -43,8 +40,6 @@ import { type FC, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useS
 import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  StyleSheet,
-  View,
   useWindowDimensions,
 } from "react-native"
 import { LibraryBookList } from "./LibraryBookList"
@@ -189,8 +184,6 @@ export const LibraryScreen: FC = observer(() => {
   const [itemCalibreOperators, setItemCalibreOperators] = useState<
     Record<string, CalibreFieldOperator>
   >({})
-  /** ダイアログ（編集・詳細）を子ウィンドウ（Electrobun）で開いている間、親への操作を遮断するスクリム */
-  const [dialogScrim, setDialogScrim] = useState(false)
 
   const convergenceHook = useConvergence()
   const window = useWindowDimensions()
@@ -564,31 +557,6 @@ export const LibraryScreen: FC = observer(() => {
   const editBookForRow = useLatestCallback(
     async (bookId: number, imageUrl: string, imageHeaders: Record<string, string> | undefined) => {
       if (!(await selectBookForAction(bookId))) return
-      // デスクトップ（Electrobun）では、編集モーダルを子ウィンドウ（2 枚目 BrowserWindow）で開く。
-      // 開いている間は親をスクリムで遮断し、完了後に一覧を再取得して保存内容を反映する。
-      if (isElectrobun()) {
-        const library = calibreRootStore.selectedLibrary
-        const book = library?.selectedBook
-        if (!library || !book) return
-        setDialogScrim(true)
-        try {
-          await openDialogInNewWindow({
-            dialogType: "BookEditModal",
-            params: {
-              libraryId: library.id,
-              bookId: book.id,
-              imageUrl,
-              imageHeaders,
-              bookTitle: book.metaData?.title ?? "",
-            },
-          })
-        } finally {
-          setDialogScrim(false)
-        }
-        // 子ウィンドウのストアは親と非共有のため、一覧（pubdate 等）を再取得して最新化する
-        await onSearch(headerSearchText)
-        return
-      }
       if (convergenceHook.isLarge) {
         modal.openModal("BookEditModal", { imageUrl, imageHeaders })
       } else {
@@ -601,36 +569,8 @@ export const LibraryScreen: FC = observer(() => {
     if (!(await selectBookForAction(bookId))) return
     // 詳細の表紙も一覧と同じ認証ヘッダーで取得する（Digest 環境では無いと 401 になる）
     const imageHeaders = api.getAuthHeaders(imageUrl) ?? undefined
-    // デスクトップ（Electrobun）では、詳細（表紙・メニュー・項目）を子ウィンドウで開く。
-    // 開いている間は親をスクリムで遮断し、閉じた後に一覧を再取得して
-    // 子ウィンドウ内での編集・削除を反映する。
-    if (isElectrobun()) {
-      const library = calibreRootStore.selectedLibrary
-      const book = library?.selectedBook
-      if (!library || !book) return
-      setDialogScrim(true)
-      try {
-        await openDialogInNewWindow({
-          dialogType: "BookDetailModal",
-          params: {
-            libraryId: library.id,
-            bookId: book.id,
-            imageUrl,
-            imageHeaders,
-            bookTitle: book.metaData?.title ?? "",
-          },
-          // 編集（960x680）と違い、詳細は表紙＋メニュー＋項目で収まる内容サイズで開く
-          width: BOOK_DETAIL_WINDOW_SIZE.width,
-          height: BOOK_DETAIL_WINDOW_SIZE.height,
-        })
-      } finally {
-        setDialogScrim(false)
-      }
-      await onSearch(headerSearchText)
-      return
-    }
     if (convergenceHook.isLarge) {
-      // メニュー操作（変換・編集・OCR・Mihiraki・削除）は詳細モーダル側で組み立てる。
+      // メニュー操作（変換・編集・Mihiraki・削除）は詳細モーダル側で組み立てる。
       modal.openModal("BookDetailModal", {
         imageUrl,
         imageHeaders,
@@ -1096,22 +1036,6 @@ export const LibraryScreen: FC = observer(() => {
       ) : (
         LibraryCore
       )}
-      {/* ダイアログ（編集・詳細）を子ウィンドウ（Electrobun）で開いている間、親への操作を遮断する */}
-      {dialogScrim ? (
-        <View pointerEvents="auto" style={styles.dialogScrim} testID="dialogScrim" />
-      ) : null}
     </Box>
   )
-})
-
-const styles = StyleSheet.create({
-  dialogScrim: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "rgba(0, 0, 0, 0.4)",
-    zIndex: 10,
-  },
 })

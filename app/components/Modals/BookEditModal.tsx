@@ -17,10 +17,7 @@ import { Footer } from "./ModalFooter"
 import { Root } from "./Root"
 import type { ModalStackParams } from "./Types"
 
-export type BookEditModalProps = ModalComponentProp<ModalStackParams, void, "BookEditModal"> & {
-  /** ダイアログの子ウィンドウ表示: タイトル・閉じるボタンを出さず、ウィンドウ全体を埋める。 */
-  presentation?: "window"
-}
+export type BookEditModalProps = ModalComponentProp<ModalStackParams, void, "BookEditModal">
 type BookEditModalTemplateProps = ModalComponentProp<ModalStackParams, object, "BookEditModal"> & {
   onUploadFormat?: (params: { targetFormat?: string }) => Promise<{
     success: boolean
@@ -29,9 +26,6 @@ type BookEditModalTemplateProps = ModalComponentProp<ModalStackParams, object, "
   /** 未保存のアップロード予定があるか。同一拡張子の差し替えは formats の値が変わらず
    * dirty にならないため、dirty とは別に OK の可否へ反映する。 */
   hasPendingUploads?: boolean
-  /** ダイアログの子ウィンドウ表示（ウィンドウタイトルバー側に閉じるボタンがあるため
-   * コンポーネント側のタイトル・閉じるボタンは出さない）。 */
-  presentation?: "window"
 }
 
 export const BookEditModal = observer((props: BookEditModalProps) => {
@@ -113,7 +107,6 @@ export const BookEditModal = observer((props: BookEditModalProps) => {
     <BookEditModalTemplate
       onUploadFormat={onUploadFormat}
       hasPendingUploads={hasPendingUploads}
-      presentation={props.presentation}
       modal={{
         ...props.modal,
         params: {
@@ -173,25 +166,18 @@ export function BookEditModalTemplate(props: BookEditModalTemplateProps) {
     defaultValues,
   })
   const [saving, setSaving] = useState(false)
-  // 子ウィンドウではウィンドウ自体がモーダル相当なので、コンポーネント側の
-  // タイトル・閉じるボタンは出さず、ウィンドウ全体をモーダルで埋める。
-  const isWindow = props.presentation === "window"
 
   return (
-    <Root
-      {...(isWindow ? { fillWindow: true } : { width: "94%", maxWidth: 960, maxHeight: "92%" })}
-    >
-      {isWindow ? null : (
-        <Header>
-          <Heading isTruncated={true} tx={"modal.bookEditModal.title"} />
-          <CloseButton
-            onPress={() => {
-              if (saving) return
-              props.modal.closeModal()
-            }}
-          />
-        </Header>
-      )}
+    <Root width="94%" maxWidth={960} maxHeight="92%">
+      <Header>
+        <Heading isTruncated={true} tx={"modal.bookEditModal.title"} />
+        <CloseButton
+          onPress={() => {
+            if (saving) return
+            props.modal.closeModal()
+          }}
+        />
+      </Header>
       <Body flex={1} minHeight={0}>
         <HStack space={"md"} flex={1} minHeight={0} alignItems="flex-start">
           <FormImageUploader

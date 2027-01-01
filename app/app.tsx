@@ -19,16 +19,12 @@ import { SafeAreaProvider, initialWindowMetrics } from "react-native-safe-area-c
 
 import { GluestackUIProvider } from "@gluestack-ui/themed"
 import { GestureHandlerRootView } from "react-native-gesture-handler"
-import { ModalProvider, createModalStack } from "react-native-modalfy"
-import { modalConfig } from "./components/Modals/ModalConfig"
 import Config from "./config"
 import { useInitialRootStore } from "./models"
 import { AppNavigator, type NavigationStateLike, useNavigationPersistence } from "./navigators"
-import { DialogWindowRoot } from "./navigators/DialogWindowNavigator"
 import { ViewerWindowRoot } from "./navigators/ViewerWindowNavigator"
 import { ErrorBoundary } from "./screens/ErrorScreen/ErrorBoundary"
 import { customFontsToLoad, gluestackConfig } from "./theme"
-import { isDialogWindow } from "./utils/dialogWindow"
 import { installLogSink } from "./utils/logSink"
 import { logger } from "./utils/logger"
 import * as storage from "./utils/storage"
@@ -96,17 +92,12 @@ if (__DEV__) {
 
 export const NAVIGATION_PERSISTENCE_KEY = "NAVIGATION_STATE"
 
-// ダイアログの子ウィンドウはフルアプリを起動しないため、自前の modal スタックを持つ。
-// 詳細（BookDetailModal）のサブモーダル（変換・編集・OCR・Mihiraki・削除確認など）を
-// このウィンドウ内に開くために使う。
-const dialogModalStack = createModalStack(modalConfig, {})
-
 interface AppProps {
   hideSplashScreen: () => Promise<void>
 }
 
 /**
- * 別ウィンドウ（viewer / ダイアログ）専用ルート共通のプロバイダ群。
+ * 別ウィンドウ（viewer）専用ルート共通のプロバイダ群。
  * フルアプリ（AppNavigator）と同じテーマ・エラーバウンダリを適用する。
  */
 function SubWindowProviders({
@@ -143,14 +134,14 @@ function App(props: AppProps) {
   } = useNavigationPersistence(
     {
       load: (key: string) =>
-        // 別ウィンドウ（viewer / ダイアログ）は独自のナビゲーション状態を持たない。
+        // 別ウィンドウ（viewer）は独自のナビゲーション状態を持たない。
         // 共有ストレージのメインウィンドウの NAVIGATION_STATE を復元・上書きしないため、
         // 読み込みは undefined、保存は no-op にする。
-        isViewerWindow() || isDialogWindow()
+        isViewerWindow()
           ? Promise.resolve(undefined)
           : (storage.load(key) as Promise<NavigationStateLike | undefined>),
       save: async (key, value) => {
-        if (isViewerWindow() || isDialogWindow()) return
+        if (isViewerWindow()) return
         await storage.save(key, value)
       },
     },
@@ -209,19 +200,6 @@ function App(props: AppProps) {
     return (
       <SubWindowProviders colorScheme={colorScheme}>
         <ViewerWindowRoot />
-      </SubWindowProviders>
-    )
-  }
-
-  // ダイアログの子ウィンドウ（?dialog=...&windowId=...）でもフルアプリを起動しない。
-  // DialogWindowRoot が指定モーダル（BookEditModal / BookDetailModal）を直接描画する。
-  // 詳細のサブモーダルをウィンドウ内に開くため、modalfy のスタックだけは用意する。
-  if (isDialogWindow()) {
-    return (
-      <SubWindowProviders colorScheme={colorScheme}>
-        <ModalProvider stack={dialogModalStack}>
-          <DialogWindowRoot />
-        </ModalProvider>
       </SubWindowProviders>
     )
   }

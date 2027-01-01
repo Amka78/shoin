@@ -104,18 +104,15 @@ vi.doMock("./Header", () => ({
 vi.doMock("./Root", () => ({
   Root: ({
     children,
-    embedded,
     width,
     maxWidth,
   }: {
     children?: ReactNode
-    embedded?: boolean
     width?: string | number
     maxWidth?: string | number
   }) => (
     <div
       data-testid="book-detail-root"
-      data-embedded={String(Boolean(embedded))}
       data-width={String(width ?? "")}
       data-max-width={String(maxWidth ?? "")}
     >
@@ -257,28 +254,5 @@ describe("BookDetailModal", () => {
     expect(getByTestId("book-detail-image").getAttribute("data-source-headers")).toBe(
       JSON.stringify({ Authorization: "Digest abc" }),
     )
-  })
-
-  test("fills the dialog window without its own header when presentation is window", () => {
-    const { getByTestId, queryByTestId } = render(
-      <BookDetailModalContent
-        modal={
-          {
-            openModal: vi.fn(),
-            closeModal: vi.fn(),
-          } as never
-        }
-        imageUrl="https://example.com/cover.jpg"
-        openBook={vi.fn()}
-        closeDetail={vi.fn()}
-        presentation="window"
-      />,
-    )
-
-    const root = getByTestId("book-detail-root")
-    expect(root.getAttribute("data-embedded")).toBe("true")
-    expect(root.getAttribute("data-width")).toBe("")
-    // 子ウィンドウはネイティブのタイトルバー側に閉じるボタンがあるため出さない
-    expect(queryByTestId("book-detail-header")).toBeNull()
   })
 })

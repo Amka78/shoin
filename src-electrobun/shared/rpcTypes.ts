@@ -131,55 +131,6 @@ export type AppRPCType = {
         }
         response: void
       }
-      // ── ダイアログの子ウィンドウ表示（デスクトップ版のみ）──────────────
-      // ライブラリ行の「編集」等から、ダイアログ専用の 2 枚目 BrowserWindow を生成する。
-      // ウィンドウ内は ?dialog=<dialogType>&windowId=<id> の deep-link でアプリが
-      // DialogWindowRoot を起動し、dialogGetParams で引数を受け取ってモーダルを直接描画する。
-      openDialogWindow: {
-        params: {
-          /** 描画するモーダル名（例: "BookEditModal"）とウィンドウタイトルに使う補助情報 */
-          dialogType: string
-          /** モーダル側へ渡すパラメータ（JSON シリアライズ可能な値のみ） */
-          params: Record<string, unknown>
-          /** ウィンドウ幅（未指定は 960）。本詳細のように内容サイズで開く場合に指定する */
-          width?: number
-          /** ウィンドウ高さ（未指定は 680） */
-          height?: number
-        }
-        response: {
-          ok: boolean
-          dialogId?: string
-        }
-      }
-      // ダイアログウィンドウの完了状態のポーリング。親ウィンドウ側から呼ぶ。
-      // done を返した時点でメインプロセスは該当エントリを破棄する。
-      dialogPollResult: {
-        params: {
-          dialogId: string
-        }
-        response: {
-          status: "open" | "done"
-          /** status === "done" のときの結果（dialogComplete が渡した値） */
-          result?: Record<string, unknown>
-        }
-      }
-      // ダイアログウィンドウ自身が起動後に自分のパラメータを取得する。
-      dialogGetParams: {
-        params: {
-          windowId: string
-        }
-        response: {
-          params: Record<string, unknown> | null
-        }
-      }
-      // ダイアログウィンドウ自身が保存・キャンセル完了時に呼ぶ。result を登録して閉じる。
-      dialogComplete: {
-        params: {
-          windowId: string
-          result?: Record<string, unknown>
-        }
-        response: void
-      }
     }
     messages: {}
   }>

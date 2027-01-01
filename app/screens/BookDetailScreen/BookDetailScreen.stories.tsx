@@ -1,6 +1,4 @@
 import { BookDetailModal } from "@/components/Modals/BookDetailModal"
-import { BookDetailModalContent } from "@/components/Modals/BookDetailModal"
-import { BOOK_DETAIL_WINDOW_SIZE } from "@/components/Modals/bookDetailWindowSize"
 import { useConvergence } from "@/hooks/useConvergence"
 import type { ApppNavigationProp } from "@/navigators/types"
 import { BookDetailScreen } from "@/screens/BookDetailScreen/BookDetailScreen"
@@ -8,7 +6,6 @@ import { useNavigation } from "@react-navigation/native"
 import type { Meta, StoryObj } from "@storybook/react"
 import { findByTestId, waitFor } from "@testing-library/react"
 import { type ReactElement, useLayoutEffect } from "react"
-import { View } from "react-native"
 import { action } from "storybook/actions"
 import { expect } from "storybook/test"
 
@@ -79,52 +76,6 @@ async function playDesktopModalFitsContent({ canvasElement }: { canvasElement: H
   await expect(width).toBeLessThan(window.innerWidth * 0.95)
 }
 
-const BookDetailWindowContent = BookDetailModalContent as unknown as (props: {
-  modal: unknown
-  imageUrl: string
-  openBook: () => void
-  closeDetail: () => void
-  presentation?: "window"
-}) => ReactElement
-
-function BookDetailWindowSizeStory({ imageUrl }: { imageUrl: string }) {
-  const modalProp = createBookDetailModalProps(imageUrl)
-  return (
-    <View
-      style={{
-        height: BOOK_DETAIL_WINDOW_SIZE.height,
-        width: BOOK_DETAIL_WINDOW_SIZE.width,
-      }}
-    >
-      <BookDetailWindowContent
-        modal={modalProp}
-        imageUrl={imageUrl}
-        openBook={() => {}}
-        closeDetail={() => {}}
-        presentation="window"
-      />
-    </View>
-  )
-}
-
-// Electrobun の子ウィンドウと同じサイズの箱に詳細を並べ、表示項目が収まることを確認する
-async function playEmbeddedWindowFitsContent({ canvasElement }: { canvasElement: HTMLElement }) {
-  const root = (await findByTestId(canvasElement, "modal-root-embedded")) as HTMLElement
-  const fields = (await findByTestId(canvasElement, "book-detail-fields")) as HTMLElement
-
-  await waitFor(() => {
-    if (root.getBoundingClientRect().width <= 0) throw new Error("no layout yet")
-  })
-
-  const rootRect = root.getBoundingClientRect()
-  const fieldsRect = fields.getBoundingClientRect()
-
-  await expect(Math.round(rootRect.width)).toBe(BOOK_DETAIL_WINDOW_SIZE.width)
-  // 右端・下端が子ウィンドウからはみ出さない
-  await expect(fieldsRect.right).toBeLessThanOrEqual(rootRect.right + 1)
-  await expect(fieldsRect.bottom).toBeLessThanOrEqual(rootRect.bottom + 1)
-}
-
 const defaultImageUrl = defaultBookImageUrl
 
 const BookDetailModalStoryComponent = BookDetailModal as unknown as (props: {
@@ -179,7 +130,6 @@ export default {
       const args = context.args as {
         imageUrl?: string
         forceModal?: boolean
-        forceWindow?: boolean
         onOpenBookAction?: () => void | Promise<void>
         onDownloadBookAction?: () => void | Promise<void>
         onNavigateToBookConvert?: (params: { imageUrl: string }) => void
@@ -211,9 +161,7 @@ export default {
               headerShown: true,
             },
             story: () =>
-              args.forceWindow ? (
-                <BookDetailWindowSizeStory imageUrl={imageUrl} />
-              ) : args.forceModal ? (
+              args.forceModal ? (
                 <BookDetailModalStoryComponent modal={createBookDetailModalProps(imageUrl)} />
               ) : (
                 <ResponsiveBookDetailStory imageUrl={imageUrl} />
@@ -306,12 +254,4 @@ export const ContentSizedModal: Story = {
     },
   },
   play: playDesktopModalFitsContent,
-}
-
-// Electrobun の子ウィンドウ（内容サイズ）で詳細がはみ出さないことを検証する
-export const EmbeddedWindow: Story = {
-  args: {
-    forceWindow: true,
-  },
-  play: playEmbeddedWindowFitsContent,
 }

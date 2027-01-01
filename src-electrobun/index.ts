@@ -2,7 +2,6 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs"
 import { join, normalize, sep } from "node:path"
 import { BrowserView, BrowserWindow, Updater, Utils } from "electrobun/bun"
 import { DEFAULT_LOG_SINK_PORT, startLogSink } from "../scripts/logSink"
-import { AppWindowFocusCoordinator } from "./appWindowFocus"
 import {
   CALIBRE_PROXY_PREFIX,
   buildCorsHeaders,
@@ -156,25 +155,6 @@ let mihirakiJobSeq = 0
 const viewerWindows = new Map<string, BrowserWindow>()
 let viewerWindowSeq = 0
 
-// ダイアログの子ウィンドウの管理。開いた側（親）は dialogPollResult で完了を
-// ポーリングするため、closed 後も result が確定するまでエントリを保持する。
-type DialogWindowEntry = {
-  win: BrowserWindow
-  dialogType: string
-  params: Record<string, unknown>
-  result?: Record<string, unknown>
-  /** ウィンドウが閉じられた（閉じた後は再表示しない） */
-  closed: boolean
-  /** アプリ非アクティブ時にこちらで隠した（親がアクティブに戻ったら再表示する） */
-  hiddenByApp: boolean
-}
-const dialogWindows = new Map<string, DialogWindowEntry>()
-let dialogWindowSeq = 0
-
-// 親ウィンドウの状態（非アクティブ・最小化・非表示）に子ダイアログを追従させる。
-// メインウィンドウ生成後に初期化する（RPC ハンドラはそれ以降にしか呼ばれない）。
-let focusCoordinator: AppWindowFocusCoordinator | null = null
-
 function mihirakiJobId(): string {
   mihirakiJobSeq += 1
   return `${Date.now()}-${mihirakiJobSeq}`
@@ -311,9 +291,6 @@ const rpc = BrowserView.defineRPC<AppRPCType>({
             rpc,
           })
           viewerWindows.set(id, viewerWindow)
-          // アプリ内の別ウィンドウがフォーカスされている間は「アプリはアクティブ」と
-          // みなせるよう、フォーカス追跡に加える（ダイアログの誤隠しを防ぐ）。
-          focusCoordinator?.track(viewerWindow)
           viewerWindow.on("close", () => {
             viewerWindows.delete(id)
           })
@@ -329,81 +306,6 @@ const rpc = BrowserView.defineRPC<AppRPCType>({
           viewerWindows.delete(windowId)
           viewerWindow.close()
         }
-      },
-      // ── ダイアログの子ウィンドウ表示 ──────────────────────────────────
-      // ライブラリ行の「編集」等から 2 枚目の BrowserWindow を生成する。
-      // ウィンドウ側は ?dialog=...&windowId=... の deep-link で DialogWindowRoot を
-      // 起動し、dialogGetParams で引数を受け取ってモーダルを直接描画する。
-      openDialogWindow: async ({ dialogType, params, width, height }) => {
-        try {
-          const id = `dialog-${++dialogWindowSeq}`
-          const baseUrl = devServerUrl ?? localServer.appUrl
-          const url =
-            `${baseUrl}?dialog=${encodeURIComponent(dialogType)}` +
-            `&windowId=${encodeURIComponent(id)}`
-          const bookTitle = typeof params.bookTitle === "string" ? params.bookTitle : ""
-
-          const dialogWindow = new BrowserWindow({
-            title: bookTitle ? `Shoin - ${bookTitle}` : "Shoin",
-            // サイズ未指定（編集など）は従来の 960x680。本詳細は内容サイズを指定してくる。
-            frame: {
-              width: width ?? 960,
-              height: height ?? 680,
-            },
-            // モーダルなので最小化させない（最小化されると親側の scrim だけが残る）
-            styleMask: { Miniaturizable: false },
-            url,
-            preload: buildPreloadScript(id),
-            rpc,
-          })
-          const entry: DialogWindowEntry = {
-            win: dialogWindow,
-            dialogType,
-            params,
-            closed: false,
-            hiddenByApp: false,
-          }
-          dialogWindows.set(id, entry)
-          // ダイアログは最前面で表示し、親は scrim で操作を遮断する（モーダル性のエミュレーション）
-          dialogWindow.setAlwaysOnTop(true)
-          // 親が非アクティブ・最小化・非表示になったら隠し、戻ったら再表示する
-          focusCoordinator?.track(dialogWindow)
-          dialogWindow.on("close", () => {
-            entry.closed = true
-            if (entry.result === undefined) {
-              // dialogComplete を経ずに閉じられた（✕ボタン等）。親側のポーリングに伝える。
-              entry.result = { closedByUser: true }
-            }
-          })
-          return { ok: true, dialogId: id }
-        } catch (error) {
-          console.error("[electrobun] openDialogWindow failed", error)
-          return { ok: false }
-        }
-      },
-      // ダイアログウィンドウの完了状態のポーリング。done を返した時点で破棄する。
-      dialogPollResult: async ({ dialogId }) => {
-        const entry = dialogWindows.get(dialogId)
-        if (!entry) {
-          return { status: "done", result: { closedByUser: true } }
-        }
-        if (entry.result !== undefined) {
-          dialogWindows.delete(dialogId)
-          return { status: "done", result: entry.result }
-        }
-        return { status: "open" }
-      },
-      // ダイアログウィンドウ自身が起動後に自分のパラメータを取得する。
-      dialogGetParams: async ({ windowId }) => {
-        const entry = dialogWindows.get(windowId)
-        return { params: entry?.params ?? null }
-      },
-      // ダイアログウィンドウ自身が保存・キャンセル完了時に呼ぶ。result を登録して閉じる。
-      dialogComplete: async ({ windowId, result = {} }) => {
-        const entry = dialogWindows.get(windowId)
-        if (!entry) return
-        entry.result = result
-        entry.win.close()
       },
     },
     messages: {},
@@ -455,16 +357,10 @@ mainWindow.on("close", () => {
     console.error("[electrobun] window size capture failed", error)
   }
   windowState.flush()
-  for (const entry of dialogWindows.values()) {
-    if (!entry.closed) entry.win.close()
-  }
   for (const viewerWindow of viewerWindows.values()) {
     viewerWindow.close()
   }
 })
-
-// 子ダイアログを親ウィンドウの非アクティブ・最小化・非表示に追従させる。
-focusCoordinator = new AppWindowFocusCoordinator(mainWindow, () => dialogWindows.values())
 
 async function checkForUpdates(): Promise<void> {
   try {

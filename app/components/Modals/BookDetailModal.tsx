@@ -57,13 +57,11 @@ export type BookDetailModalContentProps = {
   imageHeaders?: Record<string, string>
   openBook: () => Promise<void> | void
   closeDetail: () => void
-  /** ダイアログの子ウィンドウ表示: タイトル・閉じるボタンを出さず、ウィンドウ全体を埋める。 */
-  presentation?: "window"
 }
 
 /**
- * 本の詳細の本体。詳細モーダル（親ウィンドウ）とダイアログの子ウィンドウの
- * 両方から、表示する本とメニュー操作を揃えて使う。
+ * 本の詳細の本体。詳細モーダルとモバイルの詳細画面から、表示する本と
+ * メニュー操作を揃えて使う。
  */
 export const BookDetailModalContent = observer(function BookDetailModalContent(
   props: BookDetailModalContentProps,
@@ -84,7 +82,6 @@ export const BookDetailModalContent = observer(function BookDetailModalContent(
 
   return (
     <BookDetailModalTemplate
-      presentation={props.presentation}
       modal={{
         ...(props.modal as unknown as ModalComponentProp<
           ModalStackParams,
@@ -114,14 +111,9 @@ export type BookDetailModalTemplateProps = ModalComponentProp<
   ModalStackParams,
   object,
   "BookDetailModal"
-> & {
-  /** ダイアログの子ウィンドウ表示（ウィンドウのタイトルバー側に閉じるボタンがあるため
-   * コンポーネント側のタイトル・閉じるボタンは出さない）。 */
-  presentation?: "window"
-}
+>
 
 export function BookDetailModalTemplate(props: BookDetailModalTemplateProps) {
-  const isWindow = props.presentation === "window"
   const imageUrl = props.modal.params!.imageUrl ?? ""
   const imageHeaders = props.modal.params!.imageHeaders
   const coverSource = imageHeaders ? { uri: imageUrl, headers: imageHeaders } : imageUrl
@@ -129,26 +121,15 @@ export function BookDetailModalTemplate(props: BookDetailModalTemplateProps) {
   return (
     // デスクトップでは表示項目（表紙＋メニュー＋項目）に合わせた幅に縮め、
     // 画面いっぱいの大きなダイアログにしない。狭い画面では 96% で頭打ちにする。
-    <Root
-      {...(isWindow
-        ? { embedded: true }
-        : {
-            width: "auto",
-            maxWidth: "96%",
-            maxHeight: "92%",
-            testID: "book-detail-modal-content",
-          })}
-    >
-      {isWindow ? null : (
-        <Header>
-          <Heading isTruncated={true}>{props.modal.params!.selectedBook!.metaData!.title}</Heading>
-          <CloseButton
-            onPress={() => {
-              props.modal.closeModal()
-            }}
-          />
-        </Header>
-      )}
+    <Root width="auto" maxWidth="96%" maxHeight="92%" testID="book-detail-modal-content">
+      <Header>
+        <Heading isTruncated={true}>{props.modal.params!.selectedBook!.metaData!.title}</Heading>
+        <CloseButton
+          onPress={() => {
+            props.modal.closeModal()
+          }}
+        />
+      </Header>
       <Body flex={1} minHeight={0}>
         <HStack space="lg" flex={1} minHeight={0} alignItems="flex-start">
           <Box flexShrink={0}>

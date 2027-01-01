@@ -189,33 +189,6 @@ describe("BookEditModal", () => {
     expect(capturedRootProps).toMatchObject({ width: "94%", maxWidth: 960, maxHeight: "92%" })
   })
 
-  test("子ウィンドウ表示ではタイトルと閉じるボタンを出さずウィンドウ全体を埋める", () => {
-    const { queryByTestId, getByTestId } = render(
-      <BookEditModalTemplate
-        presentation="window"
-        modal={
-          {
-            params: {
-              selectedBook: createBook(),
-              fieldMetadataList: new Map(),
-              tagBrowser: [],
-              onOKPress: vi.fn(),
-            },
-            closeModal: vi.fn(),
-          } as never
-        }
-      />,
-    )
-
-    expect(queryByTestId("modal-header")).toBeNull()
-    expect(queryByTestId("modal-title")).toBeNull()
-    expect(queryByTestId("close-button")).toBeNull()
-    // 保存・キャンセルはウィンドウ内のフッターに残る
-    expect(getByTestId("common.ok")).toBeDefined()
-    expect(getByTestId("common.cancel")).toBeDefined()
-    expect(capturedRootProps).toMatchObject({ fillWindow: true })
-  })
-
   test("dirty もアップロード予定もなければ OK は押せない", () => {
     const { getByTestId } = render(
       <BookEditModalTemplate

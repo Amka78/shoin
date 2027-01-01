@@ -65,28 +65,6 @@ declare global {
     }) => Promise<{ ok: boolean }>
     /** 別ウィンドウ自身の「戻る」ボタンから呼び、そのウィンドウを閉じる。 */
     __electrobunCloseViewerWindow?: (windowId: string) => Promise<void>
-    /**
-     * ダイアログの子ウィンドウ表示。ライブラリ行の「編集」等からモーダルを
-     * 2 枚目の BrowserWindow で開く。dialogId を dialogPollResult でポーリングする。
-     */
-    __electrobunOpenDialogWindow?: (params: {
-      dialogType: string
-      params: Record<string, unknown>
-    }) => Promise<{ ok: boolean; dialogId?: string }>
-    /** ダイアログウィンドウの完了状態のポーリング（親ウィンドウ側から呼ぶ）。 */
-    __electrobunDialogPollResult?: (dialogId: string) => Promise<{
-      status: "open" | "done"
-      result?: Record<string, unknown>
-    }>
-    /** ダイアログウィンドウ自身が起動後に自分のパラメータを取得する。 */
-    __electrobunDialogGetParams?: (windowId: string) => Promise<{
-      params: Record<string, unknown> | null
-    }>
-    /** ダイアログウィンドウ自身が保存・キャンセル完了時に result を登録して閉じる。 */
-    __electrobunDialogComplete?: (
-      windowId: string,
-      result?: Record<string, unknown>,
-    ) => Promise<void>
   }
 }
 
@@ -239,66 +217,4 @@ export async function closeViewerWindow(windowId: string): Promise<void> {
 /** メインプロセスが注入した現在のウィンドウ ID（無ければ undefined）。 */
 export function getElectrobunWindowId(): string | undefined {
   return typeof window !== "undefined" ? window.__ELECTROBUN_WINDOW_ID : undefined
-}
-
-// ── ダイアログの子ウィンドウ表示 ───────────────────────────────────────────
-
-export type DialogWindowParams = {
-  /** 描画するモーダル名（例: "BookEditModal"） */
-  dialogType: string
-  /** モーダル側へ渡すパラメータ（JSON シリアライズ可能な値のみ） */
-  params: Record<string, unknown>
-  /** ウィンドウ幅（未指定はメインプロセスの既定 960） */
-  width?: number
-  /** ウィンドウ高さ（未指定はメインプロセスの既定 680） */
-  height?: number
-}
-
-export type DialogResult = Record<string, unknown>
-
-export type DialogPollStatus = {
-  status: "open" | "done"
-  result?: DialogResult
-}
-
-/**
- * ダイアログの子ウィンドウを開く。メインプロセスが URL deep-link 付きの
- * 2 枚目の BrowserWindow を生成し、dialogId を返す。
- * 非 Electrobun（Web / モバイル）では実行されず ok:false を返す。
- */
-export async function openDialogWindow(
-  params: DialogWindowParams,
-): Promise<{ ok: boolean; dialogId?: string }> {
-  if (!isElectrobun() || !window.__electrobunOpenDialogWindow) {
-    return { ok: false }
-  }
-  return window.__electrobunOpenDialogWindow(params)
-}
-
-/** ダイアログウィンドウの完了状態のポーリング（親ウィンドウ側から呼ぶ）。 */
-export async function dialogPollResult(dialogId: string): Promise<DialogPollStatus> {
-  if (!isElectrobun() || !window.__electrobunDialogPollResult) {
-    return { status: "done", result: { closedByUser: true } }
-  }
-  return window.__electrobunDialogPollResult(dialogId)
-}
-
-/** ダイアログウィンドウ自身が起動後に自分のパラメータを取得する。 */
-export async function dialogGetParams(windowId: string): Promise<Record<string, unknown> | null> {
-  if (!isElectrobun() || !window.__electrobunDialogGetParams) {
-    return null
-  }
-  const { params } = await window.__electrobunDialogGetParams(windowId)
-  return params
-}
-
-/**
- * ダイアログウィンドウ自身が保存・キャンセル完了時に呼ぶ。
- * result をメインプロセスに登録してウィンドウを閉じる。
- */
-export async function dialogComplete(windowId: string, result?: DialogResult): Promise<void> {
-  if (!isElectrobun() || !window.__electrobunDialogComplete) {
-    return
-  }
-  await window.__electrobunDialogComplete(windowId, result)
 }

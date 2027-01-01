@@ -34,23 +34,6 @@ describe("Root", () => {
     vi.mocked(usePalette).mockReturnValue({ surface: "#faf8f4" } as never)
   })
 
-  test("fillWindow ではウィンドウ全体を埋める（角丸なし・全幅全高）", () => {
-    render(
-      <Root fillWindow>
-        <div>content</div>
-      </Root>,
-    )
-
-    expect(capturedModalProps).toMatchObject({ isOpen: true, size: "full" })
-    expect(capturedContentProps).toMatchObject({
-      width: "100%",
-      height: "100%",
-      maxWidth: "100%",
-      maxHeight: "100%",
-      borderRadius: 0,
-    })
-  })
-
   test("通常表示は指定サイズのまま中央寄せ（size は md）", () => {
     render(
       <Root width="94%" maxWidth={960} maxHeight="92%">
@@ -60,6 +43,5 @@ describe("Root", () => {
 
     expect(capturedModalProps).toMatchObject({ size: "md" })
     expect(capturedContentProps).toMatchObject({ width: "94%", maxWidth: 960, maxHeight: "92%" })
-    expect(capturedContentProps).not.toHaveProperty("fillWindow")
   })
 })
