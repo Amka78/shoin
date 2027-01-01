@@ -174,6 +174,11 @@ export function BookPage(props: BookImageProps) {
       style={dimension}
       contentFit={"contain"}
       pointerEvents="none"
+      // web の expo-image はフェード（cross-dissolve）用の状態機械を持ち、FlashList が
+      // 同じインスタンスを別ページに差し替えた際に、読み込み完了後でも退場用クラス
+      // （opacity: 0）が残ってページが透明のまま表示されなくなる。ページ画像は
+      // フェードさせる必要がないため遷移を無効化し、常に不透明で描画する。
+      transition={null}
       onError={handleImageError}
       onLoad={(e) => {
         // TEMP DIAGNOSTIC: webp 表示時の画像再読み込みループ特定用。確認後に削除予定。
